@@ -1,5 +1,3 @@
-##SHulamit
-
 ##handle breaking it down into diff threads and workers
 ## multiple processors
 
