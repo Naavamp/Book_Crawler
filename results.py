@@ -25,8 +25,8 @@ def save_totals(db, counts, path="totals.json"):
     3. with open(path, "w", encoding="utf-8") as f:  json.dump(totals, f, indent=2)
     """
     totals = dict(counts)
-    totals["books_in_db"] = counts["books_in_db"]
-    totals["categories_in_db"] = counts["categories_in_db"]
+    totals["books_in_db"] = db.count["books_in_db"]
+    totals["categories_in_db"] = db.scount["categories_in_db"]
     with open(path, "w", encoding="utf-8") as f:  json.dump(totals, f, indent=2)
 
 def load_totals(path="totals.json"):
@@ -49,7 +49,7 @@ def check(totals, books=1000, categories=50):
 
     books_in_db = totals["books_in_db"]
     categories_in_db = totals["categories_in_db"]
-    if books in books_in_db and categories in categories_in_db:
+    if books_in_db == books and categories_in_db == categories:
         print("ok")
         return True
     else:
