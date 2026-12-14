@@ -39,7 +39,7 @@ def crawl(db, counts):
             done, pending = wait(pending, return_when=FIRST_COMPLETED)
             for future in done:
                 result = future.result()
-                db.save_page(result["url"], result["status"])
+                db.save_page(result["url"], result["status"], result["title"], result["text"])
                 if result["status"] == 200:
                     counts["pages"] += 1
                     for link in result["links"]:

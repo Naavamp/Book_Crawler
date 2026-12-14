@@ -14,15 +14,16 @@ class BookDB:
                           " price REAL,rating INTEGER, in_stock INTEGER, url TEXT,"
                           "category_id INTEGER REFERENCES categories(id));")
 
-        self.conn.execute("CREATE TABLE pages (url TEXT PRIMARY KEY, status INTEGER)")
+        self.conn.execute("CREATE TABLE pages (url TEXT PRIMARY KEY, status INTEGER, title TEXT, text TEXT)")
 
         self.conn.execute("CREATE TABLE links (from_url TEXT, to_url TEXT)") ##not unique ?
         self.conn.commit()
 
 
 
-    def save_page(self, url, status):
-        self.conn.execute("INSERT INTO pages(url, status) VALUES (%s, %s)", (url, status))
+    def save_page(self, url, status, title=None, text=None):
+        self.conn.execute("INSERT INTO pages(url, status, title, text) VALUES (%s, %s, %s, %s)",
+                          (url, status, title, text))
     def save_link(self, from_url, to_url):
         self.conn.execute("INSERT INTO links(from_url, to_url) VALUES (%s, %s)" , (from_url, to_url))
     def save_book(self, book):

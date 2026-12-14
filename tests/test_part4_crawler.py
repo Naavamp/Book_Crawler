@@ -44,7 +44,7 @@ class FakeDB:
     def __init__(self):
         self.pages, self.links, self.commits = [], [], 0
 
-    def save_page(self, url, status): self.pages.append((url, status))
+    def save_page(self, url, status, title=None, text=None): self.pages.append((url, status))
     def save_link(self, from_url, to_url): self.links.append((from_url, to_url))
     def count(self, table): return len(getattr(self, table))
     def commit(self): self.commits += 1
