@@ -4,14 +4,14 @@ name: part 5 database
 on:
   push:
     paths:
-      - "database.py"
+      - "../../book_database.py"
       - "tests/test_part5_database.py"
       - ".github/workflows/part5.yml"
       - ".github/workflows/_part.yml"
       - "requirements.txt"
   pull_request:
     paths:
-      - "database.py"
+      - "../../book_database.py"
       - "tests/test_part5_database.py"
       - ".github/workflows/part5.yml"
       - ".github/workflows/_part.yml"

@@ -5,9 +5,10 @@ import time
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from urllib.parse import urlparse
-
+import results
 from parsers import find_links, read_page
 from settings import CrawlSettings, make_fetcher
+import crawl_log
 
 _worker_context = threading.local()
 
@@ -18,24 +19,26 @@ def _initialize_worker(worker_numbers):
 
 def visit(url):
     """Runs on a worker thread. Touches nothing shared.
-    Returns {"url", "status", "links", "title", "text"}: links is a list,
-    title and text are None for a page that did not come back with 200."""
-    import crawl_log
-
+    Returns {"url", "status", "links", "title", "text"}:
+    links is a list, title and text are None for a page that did not come back with a status of 200."""
     worker_number = getattr(_worker_context, "number", 1)
     fetcher = make_fetcher(url)
     started = time.time()
     try:
-        status, html = fetcher.fetch(url)
+        fetch_result = fetcher.fetch(url)
     except Exception:
         crawl_log.log_fetch(worker_number, url, 500, started)
         raise
-    crawl_log.log_fetch(worker_number, url, status, started)
-   
+    crawl_log.log_fetch(worker_number, url, fetch_result[0], started)
+
+    status = fetch_result[0]
+    html = fetch_result[1]
     page = {"url": url, "status": status, "links": [], "title": None, "text": None}
     if status == 200:
+        parse_result = read_page(html, url)
+        page["title"] = parse_result["title"]
+        page["text"] = parse_result["text"]
         page["links"] = find_links(html, url)
-        page.update(read_page(html, url))
     return page
 
 def crawl(db, counts):
@@ -43,14 +46,11 @@ def crawl(db, counts):
     Only this function changes frontier, seen, counts and the database.
     counts has the keys pages, books, external, broken:
       pages    +1 for each page that came back with status 200
-      books    not changed: generic crawling does not look for books
       broken   +1 for each page that did not come back with 200
       external +1 for each link to another site (each time it is seen)
     Returns counts."""
     base_url = CrawlSettings().start
-    import crawl_log
-
-    max_num_threads = 10
+    max_num_threads = CrawlSettings().workers
     frontier = deque([base_url])
     pending = set()
     seen = {base_url}
@@ -71,6 +71,10 @@ def crawl(db, counts):
                 db.save_page(result["url"], result["status"], result["title"], result["text"])
                 if result["status"] == 200:
                     counts["pages"] += 1
+                    if result["title"] is not None:
+                        db.save_title(result["title"])
+                    if result["text"] is not None:
+                        db.save_text(result["text"])
                     for link in result["links"]:
                         if urlparse(link).netloc != urlparse(base_url).netloc:  # link is external
                             counts["external"] += 1
