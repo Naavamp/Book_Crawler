@@ -1,16 +1,37 @@
 ##Shulamit
-from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
+import queue
+import threading
+import time
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from urllib.parse import urlparse
 
 from parsers import find_links, read_page
 from settings import CrawlSettings, make_fetcher
 
+_worker_context = threading.local()
+
+
+def _initialize_worker(worker_numbers):
+    _worker_context.number = worker_numbers.get()
+
+
 def visit(url):
     """Runs on a worker thread. Touches nothing shared.
     Returns {"url", "status", "links", "title", "text"}: links is a list,
     title and text are None for a page that did not come back with 200."""
-    status, html = make_fetcher(url).fetch(url)
+    import crawl_log
+
+    worker_number = getattr(_worker_context, "number", 1)
+    fetcher = make_fetcher(url)
+    started = time.time()
+    try:
+        status, html = fetcher.fetch(url)
+    except Exception:
+        crawl_log.log_fetch(worker_number, url, 500, started)
+        raise
+    crawl_log.log_fetch(worker_number, url, status, started)
+   
     page = {"url": url, "status": status, "links": [], "title": None, "text": None}
     if status == 200:
         page["links"] = find_links(html, url)
@@ -27,11 +48,19 @@ def crawl(db, counts):
       external +1 for each link to another site (each time it is seen)
     Returns counts."""
     base_url = CrawlSettings().start
+    import crawl_log
+
     max_num_threads = 10
     frontier = deque([base_url])
     pending = set()
     seen = {base_url}
-    with ThreadPoolExecutor(max_workers=max_num_threads) as threads:
+    crawl_log.reset(workers=max_num_threads)
+    worker_numbers = queue.Queue()
+    for worker_number in range(1, max_num_threads + 1):
+        worker_numbers.put(worker_number)
+    with ThreadPoolExecutor(max_workers=max_num_threads,
+                            initializer=_initialize_worker,
+                            initargs=(worker_numbers,)) as threads:
         while frontier or pending:
             while frontier and len(pending) < max_num_threads:
                 current = frontier.popleft()
