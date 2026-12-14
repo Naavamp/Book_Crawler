@@ -12,12 +12,13 @@ fetcher = HttpFetcher
 
 def visit(url):
     """Runs on a worker thread. Touches nothing shared.
-    Returns {"url", "status", "links", "book"}: links is a list, book is a dict or None."""
+    Returns {"url", "status", "links", "title", "text"}: links is a list, book is a dict or None."""
     fetch_result = fetcher.fetch(url)
     status = fetch_result[0]
     html = fetch_result[1]
     links = []
-    book = None
+    title = None
+    text = None
     if status == 200:
         parse_result = read_page(html, url)
         title = parse_result["title"]
