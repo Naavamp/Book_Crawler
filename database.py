@@ -33,7 +33,7 @@ class BookDB:
         category_id = curr.fetchone()[0]
         self.conn.execute(
             "INSERT INTO books (upc, title, price, rating, in_stock, url, category_id) VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (upc) DO NOTHING",
-            (book["upc"], book["title"], book["price"], book["rating"], book["in_stock"], book["url"], category_id))
+            (book["upc"], book["title"], book["price"], book["rating"], int(book["in_stock"]), book["url"], category_id))
 
     def count(self, table):
         """Number of rows in that table."""
