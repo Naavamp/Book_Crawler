@@ -42,10 +42,12 @@ def fake_read_page(html, url):
 
 class FakeDB:
     def __init__(self):
-        self.pages, self.links, self.commits = [], [], 0
+        self.pages, self.links, self.titles, self.texts, self.commits = [], [], [], [], 0
 
     def save_page(self, url, status, title=None, text=None): self.pages.append((url, status))
     def save_link(self, from_url, to_url): self.links.append((from_url, to_url))
+    def save_title(self, title): self.titles.append(title)
+    def save_text(self, text): self.texts.append(text)
     def count(self, table): return len(getattr(self, table))
     def commit(self): self.commits += 1
 
@@ -88,6 +90,12 @@ class TestCrawl(CrawlerTest):
         self.assertEqual(len(urls), len(set(urls)), "a page was visited twice")
         self.assertEqual(sorted(db.pages),
                          sorted([(START, 200), (POETRY, 200), (BOOK1, 200), (BOOK2, 200), (MISSING, 404)]))
+
+    def test_title_and_text_saved_for_each_page(self):
+        db, counts = self.run_crawl()
+        found = [START, POETRY, BOOK1, BOOK2]
+        self.assertEqual(sorted(db.titles), sorted("title of " + url for url in found))
+        self.assertEqual(sorted(db.texts), sorted("text of " + url for url in found))
 
     def test_outside_page_not_visited(self):
         db, counts = self.run_crawl()

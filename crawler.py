@@ -73,8 +73,8 @@ def crawl(db, counts):
                     counts["pages"] += 1
                     if result["title"] is not None:
                         db.save_title(result["title"])
-                    if results["text"] is not None:
-                        db.save_text(results["text"])
+                    if result["text"] is not None:
+                        db.save_text(result["text"])
                     for link in result["links"]:
                         if urlparse(link).netloc != urlparse(base_url).netloc:  # link is external
                             counts["external"] += 1
