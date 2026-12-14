@@ -34,49 +34,20 @@ def find_links(html, url):
     
 
 
-def read_book(html, url):
-    """The book's fields as a dict, or None if this is not a book page."""
-    book = {}
+def read_page(html, url):
+    """The page's title and visible text, as {"title", "text"}."""
+    page_info = {}
     soup = BeautifulSoup(html, 'html.parser')
+    title = soup.title.get_text(strip=True) if soup.title else None
 
-    if not soup.find("article", class_="product_page"):
-        return
-        
-    book["url"] = url
+    for tag in soup(["script", "style", "noscript"]):
+        tag.decompose()
 
-    links = soup.select("ul.breadcrumb a")
-    category = links[2].get_text(strip=True)
-    book["category"] = category
-    book["title"] = soup.find("h1").get_text(strip=True)
+    body = soup.body or soup
+    text = body.get_text(" ", strip=True)
 
-    price = soup.find("p", class_="price_color")
-    text = price.get_text(strip=True)
-    price = float(text.replace("£", ""))
-    book["price"] = price
+    page_info["title"] = title
+    page_info["text"] = text
+    return  page_info
 
-    upc = soup.find("td").get_text(strip=True)
-    book["upc"] = upc
-
-    rating = soup.find("p", class_="star-rating")
-    rating = rating["class"][1]
-    num = 0
-    match rating:
-        case "One":
-            num = 1
-        case "Two":
-            num = 2
-        case "Three":
-            num = 3
-        case "Four":
-            num = 4
-        case "Five":
-            num = 5
-        case _:
-            num = -1
-    book["rating"] = num
-
-    in_stock = soup.find("p", class_="instock availability").get_text(strip=True)
-    is_in_stock = "In stock" in in_stock
-    book["in_stock"] = is_in_stock
-
-    return book 
+    
