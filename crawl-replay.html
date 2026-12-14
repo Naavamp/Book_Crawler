@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crawl replay</title>
+<meta name="claude:search" content="An animated replay viewer for a web crawler run. It shows how many worker threads were active, how many pages were fetched and how many failed, with a timeline of one bar per page fetched that you can slow down, scrub and replay. Comes with a built-in demo and can load a crawl log file. Similar to a Gantt chart or a thread profiler.">
+<style>
+:root{--bg:#f2f5f7;--fg:#16212a;--mut:#617080;--card:#fff;--line:#dbe2e8;--err:#d23b3b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161b;--fg:#e6edf2;--mut:#8a99a6;--card:#18212a;--line:#27333d;--err:#f0645f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10161b;--fg:#e6edf2;--mut:#8a99a6;--card:#18212a;--line:#27333d;--err:#f0645f;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif}
+main{max-width:880px;margin:0 auto;padding:22px 16px 44px}
+h1{margin:0;font-size:26px;letter-spacing:-.01em}
+.sub{margin:4px 0 18px;color:var(--mut);max-width:60ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-bottom:16px}
+.stat{border-left:3px solid var(--line);padding:2px 0 2px 10px}
+.stat b{display:block;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+.stat span{color:var(--mut);font-size:13px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.panel h2{margin:0 0 8px;font-size:14px;font-weight:600}
+.lane{display:flex;align-items:center;gap:10px;padding:5px 0;border-top:1px solid var(--line)}
+.lane:first-of-type{border-top:0}
+.lane b{min-width:78px;font-weight:600;font-size:14px}
+.lane .u{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut);font-size:13px}
+.lane.on .u{color:var(--fg)}
+.dot{width:11px;height:11px;border-radius:50%;opacity:.25;flex:none}
+.lane.on .dot{opacity:1;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 22%,transparent)}
+canvas{display:block;width:100%;cursor:pointer}
+.hint{margin:6px 0 0;color:var(--mut);font-size:12.5px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+button,select,.file{font:inherit;font-size:14px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button.main{background:var(--fg);color:var(--bg);border-color:var(--fg);min-width:78px}
+button:focus-visible,select:focus-visible,.file:focus-within,input[type=range]:focus-visible{outline:2px solid #3b8fd4;outline-offset:2px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+input[type=range]{width:100%;margin:2px 0 8px}
+ul{list-style:none;margin:0;padding:0}
+li{padding:3px 0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li i{font-style:normal;display:inline-block;min-width:34px;font-weight:600}
+.good{color:#2a9d6f}.bad{color:var(--err)}
+#msg{color:var(--err);font-size:13px;min-height:1em;margin:0 0 6px}
+</style>
+</head>
+<body>
+<main>
+<h1>Crawl replay</h1>
+<p class="sub">Each bar is one page fetched by one worker thread. Play the crawl back slowly to see how the workers share the queue.</p>
+
+<div class="stats">
+  <div class="stat"><b id="sThreads">0</b><span>threads</span></div>
+  <div class="stat"><b id="sActive">0</b><span>fetching right now</span></div>
+  <div class="stat"><b id="sDone">0</b><span>pages crawled</span></div>
+  <div class="stat"><b id="sErr">0</b><span>failed</span></div>
+  <div class="stat"><b id="sTime">0.0 s</b><span>replay time</span></div>
+</div>
+
+<div class="ctl">
+  <button class="main" id="play">Play</button>
+  <button id="restart">Restart</button>
+  <label>Speed <select id="speed"><option value=".25">0.25×</option><option value=".5" selected>0.5×</option><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="10">10×</option></select></label>
+  <button id="demo">Demo crawl</button>
+  <label class="file">Load my crawl log<input type="file" id="file" accept=".jsonl,.json,.txt"></label>
+</div>
+<p id="msg"></p>
+<input type="range" id="scrub" min="0" max="1" step="0.01" value="0" aria-label="Replay position">
+
+<div class="panel"><h2>Workers</h2><div id="lanes"></div></div>
+<div class="panel"><h2>Timeline</h2><canvas id="cv"></canvas><p class="hint">One row per worker, left to right is time. Faded bars have not happened yet, outlined bars are in flight, red bars failed. Click to jump.</p></div>
+<div class="panel"><h2>Just finished</h2><ul id="feed"></ul></div>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const COL=['#2a9d8f','#e9a23b','#7b6cf6','#e0597a','#3b8fd4','#8cb33e'];
+let ev=[],wk=[],dur=1,t=0,playing=false,last=0,speed=.5;
+
+function demo(){
+  let s=7;const r=()=>(s=(s*1664525+1013904223)%4294967296)/4294967296;
+  const W=4,N=140,free=Array(W).fill(0),out=[];
+  const cats=['travel','mystery','history','poetry','fiction','science'];
+  for(let i=0;i<N;i++){
+    const w=free.indexOf(Math.min(...free)),st=free[w],ms=Math.round(120+r()*480);
+    const url=i%14===0?`https://books.toscrape.com/catalogue/category/books/${cats[(i/14|0)%cats.length]}_${i}/index.html`:`https://books.toscrape.com/catalogue/book-${i}_${100+i}/index.html`;
+    out.push({t:st,worker:w+1,url,status:r()<.04?404:200,ms});
+    free[w]=st+ms/1000+.2;
+  }
+  return out;
+}
+function parse(txt){
+  txt=txt.trim();
+  const a=txt[0]==='['?JSON.parse(txt):txt.split('\n').filter(Boolean).map(l=>JSON.parse(l));
+  if(!a.length)throw 0;return a;
+}
+function load(arr){
+  ev=arr.map(e=>({t:+e.t,w:e.worker,url:String(e.url),status:e.status??200,ms:e.ms??300}));
+  const t0=Math.min(...ev.map(e=>e.t));
+  ev.forEach(e=>{e.t-=t0;e.end=e.t+e.ms/1000});
+  ev.sort((a,b)=>a.t-b.t);
+  wk=[...new Set(ev.map(e=>e.w))].sort((a,b)=>a-b);
+  ev.forEach(e=>e.row=wk.indexOf(e.w));
+  dur=Math.max(...ev.map(e=>e.end))||1;
+  t=0;playing=false;setBtn();$('msg').textContent='';
+  $('scrub').max=dur;render();
+}
+const short=u=>u.replace(/^https?:\/\/[^/]+/,'')||u;
+function setBtn(){$('play').textContent=playing?'Pause':'Play'}
+
+function render(){
+  const done=ev.filter(e=>e.end<=t),act=ev.filter(e=>e.t<=t&&t<e.end);
+  $('sThreads').textContent=wk.length;
+  $('sActive').textContent=act.length;
+  $('sDone').textContent=done.length+' / '+ev.length;
+  $('sErr').textContent=done.filter(e=>e.status>=400).length;
+  $('sTime').textContent=t.toFixed(1)+' s';
+  $('lanes').innerHTML=wk.map((w,i)=>{
+    const a=act.find(e=>e.w===w);
+    return `<div class="lane${a?' on':''}"><i class="dot" style="background:${COL[i%6]};color:${COL[i%6]}"></i><b>Worker ${esc(w)}</b><span class="u">${a?esc(short(a.url)):'idle'}</span></div>`;
+  }).join('');
+  $('feed').innerHTML=done.slice(-8).reverse().map(e=>`<li><i class="${e.status>=400?'bad':'good'}">${esc(e.status)}</i>${esc(short(e.url))}</li>`).join('')||'<li>Nothing yet. Press Play.</li>';
+  $('scrub').value=t;
+  draw();
+}
+function draw(){
+  const c=$('cv'),d=window.devicePixelRatio||1,W=c.clientWidth,rh=28,H=wk.length*rh+20;
+  c.style.height=H+'px';c.width=W*d;c.height=H*d;
+  const g=c.getContext('2d');g.scale(d,d);
+  const er=css('--err'),line=css('--line'),fg=css('--fg'),mut=css('--mut');
+  g.fillStyle=line;wk.forEach((w,i)=>g.fillRect(0,i*rh+rh-1,W,1));
+  ev.forEach(e=>{
+    const x=e.t/dur*W,w=Math.max(2,(e.end-e.t)/dur*W),y=e.row*rh+4;
+    g.globalAlpha=e.t>t?.2:1;
+    g.fillStyle=e.status>=400?er:COL[e.row%6];
+    g.fillRect(x,y,w,rh-10);
+    if(e.t<=t&&t<e.end){g.globalAlpha=1;g.strokeStyle=fg;g.lineWidth=2;g.strokeRect(x-1,y-1,w+2,rh-8)}
+  });
+  g.globalAlpha=1;
+  const px=Math.min(W-1,t/dur*W);g.fillStyle=fg;g.fillRect(px,0,2,H-16);
+  g.fillStyle=mut;g.font='11px system-ui,sans-serif';
+  g.fillText('0 s',0,H-3);g.textAlign='right';g.fillText(dur.toFixed(0)+' s',W,H-3);g.textAlign='left';
+}
+function tick(ts){
+  if(playing){
+    t=Math.min(dur,t+(ts-last)/1000*speed);last=ts;
+    if(t>=dur){playing=false;setBtn()}
+    render();
+  }
+  requestAnimationFrame(tick);
+}
+$('play').onclick=()=>{if(t>=dur)t=0;playing=!playing;last=performance.now();setBtn();render()};
+$('restart').onclick=()=>{t=0;render()};
+$('speed').onchange=e=>{speed=+e.target.value};
+$('scrub').oninput=e=>{t=+e.target.value;render()};
+$('cv').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();t=Math.max(0,Math.min(dur,(e.clientX-r.left)/r.width*dur));render()};
+$('demo').onclick=()=>load(demo());
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{load(parse(await f.text()))}
+  catch(x){$('msg').textContent='Could not read that file. Each line needs t, worker, url, status and ms.'}
+  e.target.value='';
+};
+addEventListener('resize',draw);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',render);
+load(demo());requestAnimationFrame(tick);
+</script>
+</body>
+</html>
