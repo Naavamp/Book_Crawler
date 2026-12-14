@@ -196,6 +196,39 @@ class TestMainFlow(TempFolderTest):
         save_totals(RecordingDB(20, 1), {"pages": 21, "books": 20, "external": 0, "broken": 0}, self.path)
         self.assertEqual(run_check(load_totals(self.path)), (False, "FAIL: 20 books, 1 categories\n"))
 
+class FakeDB:
+    def count(self, table):
+        return {"books": 1000, "categories": 50}[table]
+
+
+class TestTotalsOriginal(TempFolderTest):
+    def test_file_has_everything(self):
+        save_totals(FakeDB(), COUNTS, self.path)
+        with open(self.path, encoding="utf-8") as f:
+            data = json.load(f)
+        self.assertEqual(data, {**COUNTS, "books_in_db": 1000, "categories_in_db": 50})
+
+    def test_counts_not_changed(self):
+        counts = dict(COUNTS)
+        save_totals(FakeDB(), counts, self.path)
+        self.assertEqual(counts, COUNTS, "copy counts before adding to it")
+
+    def test_save_then_load(self):
+        save_totals(FakeDB(), COUNTS, self.path)
+        self.assertEqual(load_totals(self.path), {**COUNTS, "books_in_db": 1000, "categories_in_db": 50})
+
+
+class TestCheckOriginal(unittest.TestCase):
+    def test_ok(self):
+        self.assertEqual(run_check({"books_in_db": 1000, "categories_in_db": 50}), (True, "ok\n"))
+
+    def test_fail(self):
+        self.assertEqual(run_check({"books_in_db": 20, "categories_in_db": 1}),
+                         (False, "FAIL: 20 books, 1 categories\n"))
+
+    def test_fail_when_only_one_is_wrong(self):
+        self.assertEqual(run_check({"books_in_db": 1000, "categories_in_db": 49}),
+                         (False, "FAIL: 1000 books, 49 categories\n"))
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

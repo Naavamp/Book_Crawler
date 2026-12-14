@@ -25,8 +25,8 @@ def save_totals(db, counts, path="totals.json"):
     3. with open(path, "w", encoding="utf-8") as f:  json.dump(totals, f, indent=2)
     """
     totals = dict(counts)
-    totals["books_in_db"] = db.count("books_in_db")
-    totals["categories_in_db"] = db.scount("categories_in_db")
+    totals["books_in_db"] = db.count("books")
+    totals["categories_in_db"] = db.count("categories")
     with open(path, "w", encoding="utf-8") as f:  json.dump(totals, f, indent=2)
 
 def load_totals(path="totals.json"):
