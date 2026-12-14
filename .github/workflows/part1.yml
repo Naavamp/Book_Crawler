@@ -1,0 +1,23 @@
+name: part1
+# Runs only when part 1's own files change (or by hand from the Actions tab).
+
+on:
+  push:
+    paths:
+      - "settings.py"
+      - "tests/test_part1_settings.py"
+      - ".github/workflows/part1.yml"
+      - ".github/workflows/_part.yml"
+  pull_request:
+    paths:
+      - "settings.py"
+      - "tests/test_part1_settings.py"
+      - ".github/workflows/part1.yml"
+      - ".github/workflows/_part.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    uses: ./.github/workflows/_part.yml
+    with:
+      test: test_part1_settings
