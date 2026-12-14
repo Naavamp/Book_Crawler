@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from collections import deque
 from fetch import HttpFetcher
 from parsers import find_links, read_book
+from settings import CrawlSettings
 
 fetcher = HttpFetcher
 
@@ -28,7 +29,7 @@ def crawl(db, counts):
       broken   +1 for each page that did not come back with 200
       external +1 for each link to another site (each time it is seen)
     Returns counts."""
-    base_url = "https://books.toscrape.com"
+    base_url = CrawlSettings().base_url
     max_num_threads = 10
     frontier = deque([base_url])
     pending = set()
