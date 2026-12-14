@@ -3,31 +3,26 @@ from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from collections import deque
 from urllib.parse import urlparse
 
-from fetch import HttpFetcher
-from parsers import find_links, read_book
-from settings import CrawlSettings
-
-fetcher = HttpFetcher
+from parsers import find_links, read_page
+from settings import CrawlSettings, make_fetcher
 
 def visit(url):
     """Runs on a worker thread. Touches nothing shared.
-    Returns {"url", "status", "links", "book"}: links is a list, book is a dict or None."""
-    fetch_result = fetcher.fetch(url)
-    status = fetch_result[0]
-    html = fetch_result[1]
-    links = []
-    book = None
+    Returns {"url", "status", "links", "title", "text"}: links is a list,
+    title and text are None for a page that did not come back with 200."""
+    status, html = make_fetcher(url).fetch(url)
+    page = {"url": url, "status": status, "links": [], "title": None, "text": None}
     if status == 200:
-        links = find_links(html, url)
-        book = read_book(html, url)
-    return {"url": url, "status": status, "links": links, "book": book}
+        page["links"] = find_links(html, url)
+        page.update(read_page(html, url))
+    return page
 
 def crawl(db, counts):
     """Runs on the main thread. Keeps every worker busy (submit + wait(FIRST_COMPLETED)).
     Only this function changes frontier, seen, counts and the database.
     counts has the keys pages, books, external, broken:
       pages    +1 for each page that came back with status 200
-      books    +1 for each of those pages that was a book page
+      books    not changed: generic crawling does not look for books
       broken   +1 for each page that did not come back with 200
       external +1 for each link to another site (each time it is seen)
     Returns counts."""
@@ -44,12 +39,9 @@ def crawl(db, counts):
             done, pending = wait(pending, return_when=FIRST_COMPLETED)
             for future in done:
                 result = future.result()
-                db.save_page(result["url"], result["status"])
+                db.save_page(result["url"], result["status"], result["title"], result["text"])
                 if result["status"] == 200:
                     counts["pages"] += 1
-                    if result["book"] is not None:
-                        db.save_book(result["book"])
-                        counts["books"] += 1
                     for link in result["links"]:
                         if urlparse(link).netloc != urlparse(base_url).netloc:  # link is external
                             counts["external"] += 1
