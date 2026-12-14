@@ -1,11 +1,13 @@
 # Book_Crawler
 
+[![part 1 settings](https://github.com/Naavamp/Book_Crawler/actions/workflows/part1.yml/badge.svg?branch=main)](https://github.com/Naavamp/Book_Crawler/actions/workflows/part1.yml) [![part 2 fetch](https://github.com/Naavamp/Book_Crawler/actions/workflows/part2.yml/badge.svg?branch=main)](https://github.com/Naavamp/Book_Crawler/actions/workflows/part2.yml) [![part 3 parsers](https://github.com/Naavamp/Book_Crawler/actions/workflows/part3.yml/badge.svg?branch=main)](https://github.com/Naavamp/Book_Crawler/actions/workflows/part3.yml) [![part 4 crawler](https://github.com/Naavamp/Book_Crawler/actions/workflows/part4.yml/badge.svg?branch=main)](https://github.com/Naavamp/Book_Crawler/actions/workflows/part4.yml) [![part 5 database](https://github.com/Naavamp/Book_Crawler/actions/workflows/part5.yml/badge.svg?branch=main)](https://github.com/Naavamp/Book_Crawler/actions/workflows/part5.yml) [![part 6 results](https://github.com/Naavamp/Book_Crawler/actions/workflows/part6.yml/badge.svg?branch=main)](https://github.com/Naavamp/Book_Crawler/actions/workflows/part6.yml)
+
 One Python crawler for books.toscrape.com, written by six people. Each person owns one part (one file). The crawler visits every page of the site with four worker threads, stores every book and its category in a database, saves the totals to a file, and checks them: **1,000 books and 50 categories**.
 
 ## Setup
 
 ```
-pip install requests beautifulsoup4 "psycopg[binary]"
+pip install -r requirements.txt
 ```
 
 ## The rule: keep the contract
@@ -222,9 +224,10 @@ Mac/Linux:   export TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:
 
 You don't need Postgres on your own computer: GitHub runs it for you (below).
 
-**On GitHub.** Every push and pull request runs each part's tests on GitHub Actions, with a practice
-Postgres database for part 5. Each part shows as its own check (`test_part1_settings`, `test_part2_fetch`, ...)
-on the pull request, so you can see whether yours is green. Click a check to see which tests failed and why.
+**On GitHub.** A part's tests run on GitHub Actions only when that part's own files change (its `.py` file
+or its test file), with a practice Postgres database for part 5. So a pull request that changes only
+`parsers.py` runs only the part 3 check. Click a check to see which tests failed and why. The badges at the
+top show each part's result on `main`. To run a part by hand: Actions tab, pick `partN`, Run workflow.
 
 ## How we work
 

@@ -1,0 +1,25 @@
+name: part 6 results
+# Runs only when part 6's own files change (or by hand from the Actions tab).
+
+on:
+  push:
+    paths:
+      - "results.py"
+      - "tests/test_part6_results.py"
+      - ".github/workflows/part6.yml"
+      - ".github/workflows/_part.yml"
+      - "requirements.txt"
+  pull_request:
+    paths:
+      - "results.py"
+      - "tests/test_part6_results.py"
+      - ".github/workflows/part6.yml"
+      - ".github/workflows/_part.yml"
+      - "requirements.txt"
+  workflow_dispatch:
+
+jobs:
+  test:
+    uses: ./.github/workflows/_part.yml
+    with:
+      test: test_part6_results

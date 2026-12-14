@@ -31,12 +31,12 @@ def visit(url):
         crawl_log.log_fetch(worker_number, url, 500, started)
         raise
     crawl_log.log_fetch(worker_number, url, status, started)
+   
     page = {"url": url, "status": status, "links": [], "title": None, "text": None}
     if status == 200:
         page["links"] = find_links(html, url)
         page.update(read_page(html, url))
     return page
-
 
 def crawl(db, counts):
     """Runs on the main thread. Keeps every worker busy (submit + wait(FIRST_COMPLETED)).
