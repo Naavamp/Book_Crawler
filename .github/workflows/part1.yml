@@ -8,12 +8,14 @@ on:
       - "tests/test_part1_settings.py"
       - ".github/workflows/part1.yml"
       - ".github/workflows/_part.yml"
+      - "requirements.txt"
   pull_request:
     paths:
       - "settings.py"
       - "tests/test_part1_settings.py"
       - ".github/workflows/part1.yml"
       - ".github/workflows/_part.yml"
+      - "requirements.txt"
   workflow_dispatch:
 
 jobs:

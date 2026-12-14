@@ -7,7 +7,7 @@ One Python crawler for books.toscrape.com, written by six people. Each person ow
 ## Setup
 
 ```
-pip install requests beautifulsoup4 "psycopg[binary]"
+pip install -r requirements.txt
 ```
 
 ## The rule: keep the contract
