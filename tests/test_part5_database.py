@@ -57,9 +57,11 @@ class TestBookDB(unittest.TestCase):
         self.db.save_book(make_book("a1", "Poetry", 51.77))
         self.db.commit()
         conn = sqlite3.connect(self.path)
-        row = conn.execute("SELECT b.title, b.price, b.rating, b.in_stock, c.name "
-                           "FROM books b JOIN categories c ON b.category_id = c.id").fetchone()
-        conn.close()
+        try:
+            row = conn.execute("SELECT b.title, b.price, b.rating, b.in_stock, c.name "
+                               "FROM books b JOIN categories c ON b.category_id = c.id").fetchone()
+        finally:
+            conn.close()
         self.assertEqual(row, ("Book a1", 51.77, 3, 1, "Poetry"))
 
     def test_opening_again_starts_empty(self):
