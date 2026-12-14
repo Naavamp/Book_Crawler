@@ -12,6 +12,9 @@ Use a separate, empty test database: BookDB drops and recreates the four tables,
 Without TEST_DATABASE_URL every test here is skipped."""
 import os
 import unittest
+from dotenv import load_dotenv
+
+load_dotenv()
 
 URL = os.environ.get("TEST_DATABASE_URL")
 

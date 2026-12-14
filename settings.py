@@ -1,4 +1,8 @@
 ##Efrat
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
 
 class CrawlSettings:
     """Read-only settings. Every call gives back the same object (a Singleton, made in __new__).
@@ -9,7 +13,7 @@ class CrawlSettings:
     workers = 4
     delay = 0.2
     max_pages = 2000
-    db_file = "books.db"
+    db_file = os.getenv("DATABASE_URL")
 
     _instance = None
 

@@ -11,7 +11,7 @@ class BookDB:
         self.conn.execute("CREATE TABLE categories (id SERIAL PRIMARY KEY, name TEXT UNIQUE);")
 
         self.conn.execute("CREATE TABLE books (upc TEXT PRIMARY KEY, title TEXT,"
-                          " price REAL,rating INTEGER, in_stock INTEGER, url TEXT,"
+                          " price REAL,rating INTEGER, in_stock BOOLEAN, url TEXT,"
                           "category_id INTEGER REFERENCES categories(id));")
 
         self.conn.execute("CREATE TABLE pages (url TEXT PRIMARY KEY, status INTEGER)")
