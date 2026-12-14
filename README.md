@@ -5,7 +5,7 @@ One Python crawler for books.toscrape.com, written by six people. Each person ow
 ## Setup
 
 ```
-pip install requests beautifulsoup4
+pip install requests beautifulsoup4 "psycopg[binary]"
 ```
 
 ## The rule: keep the contract
@@ -178,12 +178,60 @@ save_totals(db, counts)
 check(load_totals())
 ```
 
+## Running the tests
+
+Each part has its own test file in `tests/`. Run them from the repo folder.
+
+| Part | File | Test file |
+|------|------|-----------|
+| 1 | `settings.py` | `tests/test_part1_settings.py` |
+| 2 | `fetch.py` | `tests/test_part2_fetch.py` |
+| 3 | `parsers.py` | `tests/test_part3_parsers.py` |
+| 4 | `crawler.py` | `tests/test_part4_crawler.py` |
+| 5 | `database.py` | `tests/test_part5_database.py` |
+| 6 | `results.py` | `tests/test_part6_results.py` |
+
+Your part's tests:
+
+```
+python -m unittest tests/test_part3_parsers.py -v
+```
+
+Every part's tests:
+
+```
+python -m unittest discover tests -v
+```
+
+A part that isn't written yet fails its tests. That's expected until its owner finishes it.
+
+**Part 2, real site (optional).** One test tries the real site and is skipped unless you ask for it:
+
+```
+PowerShell:  $env:LIVE = "1"
+Mac/Linux:   export LIVE=1
+```
+
+**Part 5 needs Postgres.** The part 5 tests are skipped unless `TEST_DATABASE_URL` names a Postgres database.
+Use a separate, empty test database: `BookDB` drops and recreates its tables, so anything in it is lost.
+
+```
+PowerShell:  $env:TEST_DATABASE_URL = "postgresql://postgres:postgres@localhost:5432/books_test"
+Mac/Linux:   export TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:5432/books_test"
+```
+
+You don't need Postgres on your own computer: GitHub runs it for you (below).
+
+**On GitHub.** Every push and pull request runs each part's tests on GitHub Actions, with a practice
+Postgres database for part 5. Each part shows as its own check (`test_part1_settings`, `test_part2_fetch`, ...)
+on the pull request, so you can see whether yours is green. Click a check to see which tests failed and why.
+
 ## How we work
 
 1. Each person makes a branch named for their part, such as `part-3-parsers`.
 2. Write your bodies. Keep every name, argument and return value above.
    The steps for each function are in its docstring, and the top of your file says when you're finished.
 3. Run your part's tests until they say OK: `python -m unittest tests/test_part<N>_<name>.py -v`
-   (for example `tests/test_part3_parsers.py`). To run every part's tests: `python -m unittest discover tests -v`.
+   (for example `tests/test_part3_parsers.py`). See "Running the tests" above.
 4. Open a pull request. The owner of a different part reviews it.
 5. Merge in part order, 1 to 6. Then everyone pulls `main`, and `python main.py` is run once on the projector. It should end with `ok`.
