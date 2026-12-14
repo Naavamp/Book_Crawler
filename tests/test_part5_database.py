@@ -1,12 +1,24 @@
-"""Part 5 tests. Run from the repo folder:  python -m unittest tests/test_part5_database.py -v
+"""Part 5 tests (PostgreSQL). Run from the repo folder:
 
-Each test uses its own database file in a temporary folder, so books.db is not touched."""
-import sqlite3
-import tempfile
+    python -m unittest tests/test_part5_database.py -v
+
+They need a Postgres database to use, given in the TEST_DATABASE_URL environment variable.
+Use a separate, empty test database: BookDB drops and recreates the four tables, so any data in it is lost.
+
+    pip install "psycopg[binary]"
+    PowerShell:  $env:TEST_DATABASE_URL = "postgresql://postgres:postgres@localhost:5432/books_test"
+    Mac/Linux:   export TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:5432/books_test"
+
+Without TEST_DATABASE_URL every test here is skipped."""
+import os
 import unittest
-from pathlib import Path
 
-from database import BookDB
+URL = os.environ.get("TEST_DATABASE_URL")
+
+try:
+    import psycopg
+except ImportError:
+    psycopg = None
 
 
 def make_book(upc, category="Poetry", price=51.77):
@@ -14,21 +26,26 @@ def make_book(upc, category="Poetry", price=51.77):
             "title": f"Book {upc}", "price": price, "rating": 3, "in_stock": True, "category": category}
 
 
+@unittest.skipUnless(URL, "set TEST_DATABASE_URL to a test Postgres database to run these")
+@unittest.skipUnless(psycopg, 'pip install "psycopg[binary]" to run these')
 class TestBookDB(unittest.TestCase):
     def setUp(self):
-        self.folder = tempfile.TemporaryDirectory()
-        self.path = str(Path(self.folder.name) / "test.db")
-        self.db = BookDB(self.path)
+        from database import BookDB
+        self.BookDB = BookDB
+        self.db = BookDB(URL)
 
     def tearDown(self):
         conn = getattr(self.db, "conn", None)
         if conn is not None:
             conn.close()
-        self.folder.cleanup()
 
     def test_starts_empty(self):
         for table in ("categories", "books", "pages", "links"):
             self.assertEqual(self.db.count(table), 0, table)
+
+    def test_unknown_table(self):
+        with self.assertRaises(ValueError):
+            self.db.count("students")
 
     def test_two_books_one_category(self):
         self.db.save_book(make_book("a1"))
@@ -53,23 +70,27 @@ class TestBookDB(unittest.TestCase):
         self.assertEqual(self.db.count("pages"), 2)
         self.assertEqual(self.db.count("links"), 1)
 
-    def test_values_are_saved_in_the_file(self):
+    def test_values_are_saved_after_commit(self):
         self.db.save_book(make_book("a1", "Poetry", 51.77))
         self.db.commit()
-        conn = sqlite3.connect(self.path)
-        try:
+        with psycopg.connect(URL) as conn:
             row = conn.execute("SELECT b.title, b.price, b.rating, b.in_stock, c.name "
                                "FROM books b JOIN categories c ON b.category_id = c.id").fetchone()
-        finally:
-            conn.close()
-        self.assertEqual(row, ("Book a1", 51.77, 3, 1, "Poetry"))
+        self.assertIsNotNone(row, "nothing in books after commit()")
+        title, price, rating, in_stock, category = row
+        self.assertEqual(title, "Book a1")
+        self.assertAlmostEqual(float(price), 51.77, places=2)
+        self.assertEqual(rating, 3)
+        self.assertTrue(in_stock)
+        self.assertEqual(category, "Poetry")
 
     def test_opening_again_starts_empty(self):
         self.db.save_book(make_book("a1"))
         self.db.commit()
-        second = BookDB(self.path)
-        self.assertEqual(second.count("books"), 0, "drop the old tables when the database is opened")
-        if getattr(second, "conn", None) is not None:
+        second = self.BookDB(URL)
+        try:
+            self.assertEqual(second.count("books"), 0, "drop the old tables when the database is opened")
+        finally:
             second.conn.close()
 
 
