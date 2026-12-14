@@ -1,4 +1,4 @@
-name: part2
+name: part 2 fetch
 # Runs only when part 2's own files change (or by hand from the Actions tab).
 
 on:

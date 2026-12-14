@@ -1,4 +1,4 @@
-name: part4
+name: part 4 crawler
 # Runs only when part 4's own files change (or by hand from the Actions tab).
 
 on:

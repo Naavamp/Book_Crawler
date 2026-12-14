@@ -1,4 +1,4 @@
-name: part6
+name: part 6 results
 # Runs only when part 6's own files change (or by hand from the Actions tab).
 
 on:

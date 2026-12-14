@@ -1,4 +1,4 @@
-name: part3
+name: part 3 parsers
 # Runs only when part 3's own files change (or by hand from the Actions tab).
 
 on:
