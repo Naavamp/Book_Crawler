@@ -6,6 +6,10 @@ import time
 
 from settings import CrawlSettings
 
+from urllib.parse import urlparse
+from urllib.request import url2pathname
+import os
+
 
 # What you're doing: given a url, get the page and give back (status, html).
 #   HttpFetcher gets it from the internet; FileFetcher reads a saved copy from disk.
@@ -43,20 +47,22 @@ class HttpFetcher:
         time.sleep(CrawlSettings().delay)
         try:
             page = requests.get(url, timeout=10)
-        except:
+        except requests.RequestException:
             print("Unable to get page")
             return 0, None
         status = page.status_code
-        page.encoding ="utf-8"
-        html = page.text
+        if status == 200:
+            page.encoding ="utf-8"
+            html = page.text
+        else:
+            html = None
         return status, html
-        Set response.encoding = "utf-8" before response.text, or "£" comes out as "Â£".
 
 
 class FileFetcher:
     """Reads a saved page from disk, for testing without the network."""
     def fetch(self, url):
-         """
+        """
          Returns (200, html) for a file that exists, (404, None) for one that does not.
 
         Steps (look up each one):
@@ -69,9 +75,13 @@ class FileFetcher:
         4. Give back (200, html), or (404, None) if the file isn't there.
         """
         try:
-            with open(url, encoding="utf-8") as f:
-                html = f.read()
-                return 200, html
+            path = url2pathname(urlparse(url).path)
+            if os.path.exists(path):
+                with open(path, encoding="utf-8") as f:
+                    html = f.read()
+                    return 200, html
+            else:
+                return 404, None
         except:
             return 404, None
        
