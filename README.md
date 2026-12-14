@@ -22,7 +22,7 @@ The tables and signatures below are the contract between the parts. Write the bo
 | 2 | `fetch.py` | a url | `(status, html)`; `html` is `None` when there is no page |
 | 3 | `parsers.py` | html and its url | `find_links` → list of full urls · `read_book` → dict or `None` |
 | 4 | `crawler.py` | the database, the counts | `visit(url)` → page dict (worker thread) · `crawl(db, counts)` → counts (main thread) |
-| 5 | `database.py` | page, link and book values | `BookDB(path)` with `save_page`, `save_link`, `save_book`, `count`, `commit` |
+| 5 | `book_database.py` | page, link and book values | `BookDB(path)` with `save_page`, `save_link`, `save_book`, `count`, `commit` |
 | 6 | `results.py` | the database, the counts | `save_totals`, `load_totals`, `check` |
 
 `main.py` puts them together. Merge in part order: 1, 2, 3, 4, 5, 6.
@@ -116,7 +116,7 @@ A page dict looks like this:
           "rating": 3, "in_stock": True, "category": "Poetry"}}   # or None
 ```
 
-## Part 5: `database.py`
+## Part 5: `book_database.py`
 
 Only the main thread calls these.
 
@@ -167,7 +167,7 @@ def check(totals, books=1000, categories=50):
 import time
 
 from crawler import crawl
-from database import BookDB
+from book_database import BookDB
 from results import check, load_totals, save_totals
 from settings import CrawlSettings
 
@@ -190,7 +190,7 @@ Each part has its own test file in `tests/`. Run them from the repo folder.
 | 2 | `fetch.py` | `tests/test_part2_fetch.py` |
 | 3 | `parsers.py` | `tests/test_part3_parsers.py` |
 | 4 | `crawler.py` | `tests/test_part4_crawler.py` |
-| 5 | `database.py` | `tests/test_part5_database.py` |
+| 5 | `book_database.py` | `tests/test_part5_database.py` |
 | 6 | `results.py` | `tests/test_part6_results.py` |
 
 Your part's tests:

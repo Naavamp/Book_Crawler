@@ -30,7 +30,7 @@ def make_book(upc, category="Poetry", price=51.77):
 @unittest.skipUnless(psycopg, 'pip install "psycopg[binary]" to run these')
 class TestBookDB(unittest.TestCase):
     def setUp(self):
-        from database import BookDB
+        from book_database import BookDB
         self.BookDB = BookDB
         self.db = BookDB(URL)
 
