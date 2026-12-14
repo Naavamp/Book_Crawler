@@ -1,6 +1,8 @@
 ##Shulamit
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from collections import deque
+from urllib.parse import urlparse
+
 from fetch import HttpFetcher
 from parsers import find_links, read_book
 from settings import CrawlSettings
@@ -29,7 +31,7 @@ def crawl(db, counts):
       broken   +1 for each page that did not come back with 200
       external +1 for each link to another site (each time it is seen)
     Returns counts."""
-    base_url = CrawlSettings().base_url
+    base_url = CrawlSettings().start
     max_num_threads = 10
     frontier = deque([base_url])
     pending = set()
@@ -49,13 +51,14 @@ def crawl(db, counts):
                         db.save_book(result["book"])
                         counts["books"] += 1
                     for link in result["links"]:
-                        if not link.startswith(base_url):  # link is external
+                        if urlparse(link).netloc != urlparse(base_url).netloc:  # link is external
                             counts["external"] += 1
                         if link not in seen:
                             seen.add(link)
-                            if link.startswith(base_url):  # link is not external
+                            if urlparse(link).netloc == urlparse(base_url).netloc:  # link is not external
                                 frontier.append(link)
                             db.save_link(result["url"], link)
                 else:
                     counts["broken"] += 1
+    db.commit()
     return counts
