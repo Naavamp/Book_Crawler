@@ -1,7 +1,23 @@
+##Shulamit
+from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
+from collections import deque
+from fetch import HttpFetcher
+from parsers import find_links, read_book
+
+fetcher = HttpFetcher
+
 def visit(url):
     """Runs on a worker thread. Touches nothing shared.
     Returns {"url", "status", "links", "book"}: links is a list, book is a dict or None."""
-
+    fetch_result = fetcher.fetch(url)
+    status = fetch_result[0]
+    html = fetch_result[1]
+    links = []
+    book = None
+    if status == 200:
+        links = find_links(html, url)
+        book = read_book(html, url)
+    return {"url": url, "status": status, "links": links, "book": book}
 
 def crawl(db, counts):
     """Runs on the main thread. Keeps every worker busy (submit + wait(FIRST_COMPLETED)).
@@ -12,3 +28,33 @@ def crawl(db, counts):
       broken   +1 for each page that did not come back with 200
       external +1 for each link to another site (each time it is seen)
     Returns counts."""
+    base_url = "https://books.toscrape.com"
+    max_num_threads = 10
+    frontier = deque([base_url])
+    pending = set()
+    seen = {base_url}
+    with ThreadPoolExecutor(max_workers=max_num_threads) as threads:
+        while frontier or pending:
+            while frontier and len(pending) < max_num_threads:
+                current = frontier.popleft()
+                pending.add(threads.submit(visit, current))
+            done, pending = wait(pending, return_when=FIRST_COMPLETED)
+            for future in done:
+                result = future.result()
+                db.save_page(result["url"], result["status"])
+                if result["status"] == 200:
+                    counts["pages"] += 1
+                    if result["book"] is not None:
+                        db.save_book(result["book"])
+                        counts["books"] += 1
+                    for link in result["links"]:
+                        if not link.startswith(base_url):  # link is external
+                            counts["external"] += 1
+                        if link not in seen:
+                            seen.add(link)
+                            if link.startswith(base_url):  # link is not external
+                                frontier.append(link)
+                            db.save_link(result["url"], link)
+                else:
+                    counts["broken"] += 1
+    return counts

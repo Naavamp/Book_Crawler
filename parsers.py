@@ -1,6 +1,21 @@
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urldefrag
 
+# What you're doing: given a page's html and its url, pull out
+#   (a) every link on it, as full urls, and (b) the book's fields if it's a book page.
+#   The test pages are saved copies in tests/pages - open them to see the html.
+# One way to do it:
+#   1. Open tests/pages/index.html and tests/pages/book.html and find each tag the steps name.
+#   2. Write find_links, run the tests, fix until the TestFindLinks ones pass.
+#   3. Write read_book one field at a time, running the tests after each.
+#
+# You're finished when:
+#   [ ] python -m unittest tests/test_part3_parsers.py -v  shows OK
+#   [ ] Your branch part-3-parsers has a pull request, reviewed by someone with another part
+#
+# Test this part:  python -m unittest tests/test_part3_parsers.py -v
+
+
 def find_links(html, url):
     """Every link on the page, as a full url, once each, without the #part.
     Keep only links that start with "http" or "file:" (so no mailto: links)."""
