@@ -12,4 +12,3 @@ class FileFetcher:
     """Reads a saved page from disk, for testing without the network."""
     def fetch(self, url):
         """Returns (200, html) for a file that exists, (404, None) for one that does not."""
-
