@@ -1,5 +1,6 @@
 .venv/
 *.xml
+.env
 
 __pycache__/
 *.pyc
