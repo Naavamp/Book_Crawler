@@ -13,13 +13,15 @@ LOG_FILE = "crawl_log.jsonl"
 
 _lock = threading.Lock()   # only one worker thread writes to the file at a time
 _t0 = time.time()          # time zero for the replay
+_workers = None
 
 
-def reset(path=LOG_FILE):
-    """Call once before the workers start: empties the old log and restarts the clock."""
-    global _t0
-    _t0 = time.time()
+def reset(path=LOG_FILE, workers=None):
+    """Clear the log, restart the clock, and optionally record configured worker capacity."""
+    global _t0, _workers
     with _lock:
+        _t0 = time.time()
+        _workers = workers
         open(path, "w").close()
 
 
@@ -38,6 +40,8 @@ def log_fetch(worker, url, status, started, path=LOG_FILE):
         "status": status,
         "ms": round((time.time() - started) * 1000),
     }
+    if _workers is not None:
+        event["workers"] = _workers
     with _lock:
         with open(path, "a") as f:
             f.write(json.dumps(event) + "\n")

@@ -49,7 +49,7 @@ li i{font-style:normal;display:inline-block;min-width:34px;font-weight:600}
 <p class="sub">Each bar is one page fetched by one worker thread. Play the crawl back slowly to see how the workers share the queue.</p>
 
 <div class="stats">
-  <div class="stat"><b id="sThreads">0</b><span>threads</span></div>
+  <div class="stat"><b id="sThreads">0</b><span>workers</span></div>
   <div class="stat"><b id="sActive">0</b><span>fetching right now</span></div>
   <div class="stat"><b id="sDone">0</b><span>pages crawled</span></div>
   <div class="stat"><b id="sErr">0</b><span>failed</span></div>
@@ -84,7 +84,7 @@ function demo(){
   for(let i=0;i<N;i++){
     const w=free.indexOf(Math.min(...free)),st=free[w],ms=Math.round(120+r()*480);
     const url=i%14===0?`https://books.toscrape.com/catalogue/category/books/${cats[(i/14|0)%cats.length]}_${i}/index.html`:`https://books.toscrape.com/catalogue/book-${i}_${100+i}/index.html`;
-    out.push({t:st,worker:w+1,url,status:r()<.04?404:200,ms});
+    out.push({t:st,worker:w+1,workers:W,url,status:r()<.04?404:200,ms});
     free[w]=st+ms/1000+.2;
   }
   return out;
@@ -95,11 +95,12 @@ function parse(txt){
   if(!a.length)throw 0;return a;
 }
 function load(arr){
-  ev=arr.map(e=>({t:+e.t,w:e.worker,url:String(e.url),status:e.status??200,ms:e.ms??300}));
+  ev=arr.map(e=>({t:+e.t,w:e.worker,workers:e.workers,url:String(e.url),status:e.status??200,ms:e.ms??300}));
   const t0=Math.min(...ev.map(e=>e.t));
   ev.forEach(e=>{e.t-=t0;e.end=e.t+e.ms/1000});
   ev.sort((a,b)=>a.t-b.t);
-  wk=[...new Set(ev.map(e=>e.w))].sort((a,b)=>a-b);
+  const configuredWorkers=Number(ev.find(e=>Number.isInteger(+e.workers)&&+e.workers>0)?.workers);
+  wk=Number.isInteger(configuredWorkers)&&configuredWorkers>0?Array.from({length:configuredWorkers},(_,i)=>i+1):[...new Set(ev.map(e=>e.w))].sort((a,b)=>a-b);
   ev.forEach(e=>e.row=wk.indexOf(e.w));
   dur=Math.max(...ev.map(e=>e.end))||1;
   t=0;playing=false;setBtn();$('msg').textContent='';

@@ -1,15 +1,33 @@
 ##Shulamit
+import queue
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from collections import deque
-from fetch import HttpFetcher
 from parsers import find_links, read_book
+from settings import CrawlSettings, make_fetcher
 
-fetcher = HttpFetcher
+_worker_context = threading.local()
+
+
+def _initialize_worker(worker_numbers):
+    _worker_context.number = worker_numbers.get()
+
 
 def visit(url):
     """Runs on a worker thread. Touches nothing shared.
     Returns {"url", "status", "links", "book"}: links is a list, book is a dict or None."""
-    fetch_result = fetcher.fetch(url)
+    import crawl_log
+
+    worker_number = getattr(_worker_context, "number", 1)
+    fetcher = make_fetcher(url)
+    started = time.time()
+    try:
+        fetch_result = fetcher.fetch(url)
+    except Exception:
+        crawl_log.log_fetch(worker_number, url, 500, started)
+        raise
+    crawl_log.log_fetch(worker_number, url, fetch_result[0], started)
     status = fetch_result[0]
     html = fetch_result[1]
     links = []
@@ -29,11 +47,20 @@ def crawl(db, counts):
       external +1 for each link to another site (each time it is seen)
     Returns counts."""
     base_url = "https://books.toscrape.com"
-    max_num_threads = 10
+    import crawl_log
+
+    settings = CrawlSettings()
+    max_num_threads = settings.workers
     frontier = deque([base_url])
     pending = set()
     seen = {base_url}
-    with ThreadPoolExecutor(max_workers=max_num_threads) as threads:
+    crawl_log.reset(workers=max_num_threads)
+    worker_numbers = queue.Queue()
+    for worker_number in range(1, max_num_threads + 1):
+        worker_numbers.put(worker_number)
+    with ThreadPoolExecutor(max_workers=max_num_threads,
+                            initializer=_initialize_worker,
+                            initargs=(worker_numbers,)) as threads:
         while frontier or pending:
             while frontier and len(pending) < max_num_threads:
                 current = frontier.popleft()
