@@ -1,30 +1,45 @@
 ##Shulamit
-from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
+import queue
+import threading
+import time
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from urllib.parse import urlparse
-
 import results
-from fetch import HttpFetcher
-from parsers import read_page, find_links
-from settings import CrawlSettings
+from parsers import find_links, read_page
+from settings import CrawlSettings, make_fetcher
+import crawl_log
 
-fetcher = HttpFetcher
+_worker_context = threading.local()
+
+
+def _initialize_worker(worker_numbers):
+    _worker_context.number = worker_numbers.get()
+
 
 def visit(url):
     """Runs on a worker thread. Touches nothing shared.
-    Returns {"url", "status", "links", "title", "text"}: links is a list, book is a dict or None."""
-    fetch_result = fetcher.fetch(url)
+    Returns {"url", "status", "links", "title", "text"}:
+    links is a list, title and text are None for a page that did not come back with a status of 200."""
+    worker_number = getattr(_worker_context, "number", 1)
+    fetcher = make_fetcher(url)
+    started = time.time()
+    try:
+        fetch_result = fetcher.fetch(url)
+    except Exception:
+        crawl_log.log_fetch(worker_number, url, 500, started)
+        raise
+    crawl_log.log_fetch(worker_number, url, fetch_result[0], started)
+
     status = fetch_result[0]
     html = fetch_result[1]
-    links = []
-    title = None
-    text = None
+    page = {"url": url, "status": status, "links": [], "title": None, "text": None}
     if status == 200:
         parse_result = read_page(html, url)
-        title = parse_result["title"]
-        text = parse_result["text"]
-        links = find_links(html, url)
-    return {"url": url, "status": status, "links": links, "title": title, "text": text}
+        page["title"] = parse_result["title"]
+        page["text"] = parse_result["text"]
+        page["links"] = find_links(html, url)
+    return page
 
 def crawl(db, counts):
     """Runs on the main thread. Keeps every worker busy (submit + wait(FIRST_COMPLETED)).
@@ -39,7 +54,13 @@ def crawl(db, counts):
     frontier = deque([base_url])
     pending = set()
     seen = {base_url}
-    with ThreadPoolExecutor(max_workers=max_num_threads) as threads:
+    crawl_log.reset(workers=max_num_threads)
+    worker_numbers = queue.Queue()
+    for worker_number in range(1, max_num_threads + 1):
+        worker_numbers.put(worker_number)
+    with ThreadPoolExecutor(max_workers=max_num_threads,
+                            initializer=_initialize_worker,
+                            initargs=(worker_numbers,)) as threads:
         while frontier or pending:
             while frontier and len(pending) < max_num_threads:
                 current = frontier.popleft()
@@ -47,7 +68,7 @@ def crawl(db, counts):
             done, pending = wait(pending, return_when=FIRST_COMPLETED)
             for future in done:
                 result = future.result()
-                db.save_page(result["url"], result["status"])
+                db.save_page(result["url"], result["status"], result["title"], result["text"])
                 if result["status"] == 200:
                     counts["pages"] += 1
                     if result["title"] is not None:

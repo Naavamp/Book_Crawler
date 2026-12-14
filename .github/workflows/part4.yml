@@ -5,15 +5,19 @@ on:
   push:
     paths:
       - "crawler.py"
+      - "parsers.py"
       - "tests/test_part4_crawler.py"
       - ".github/workflows/part4.yml"
       - ".github/workflows/_part.yml"
+      - "requirements.txt"
   pull_request:
     paths:
       - "crawler.py"
+      - "parsers.py"
       - "tests/test_part4_crawler.py"
       - ".github/workflows/part4.yml"
       - ".github/workflows/_part.yml"
+      - "requirements.txt"
   workflow_dispatch:
 
 jobs:

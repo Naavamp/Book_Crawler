@@ -9,6 +9,7 @@ on:
       - "tests/test_part3_parsers.py"
       - ".github/workflows/part3.yml"
       - ".github/workflows/_part.yml"
+      - "requirements.txt"
   pull_request:
     paths:
       - "parsers.py"
@@ -16,6 +17,7 @@ on:
       - "tests/test_part3_parsers.py"
       - ".github/workflows/part3.yml"
       - ".github/workflows/_part.yml"
+      - "requirements.txt"
   workflow_dispatch:
 
 jobs:

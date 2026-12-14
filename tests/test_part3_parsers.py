@@ -4,7 +4,7 @@ The pages are saved copies in tests/pages, so no network is needed."""
 import unittest
 from pathlib import Path
 
-from parsers import find_links, read_book
+from parsers import find_links, read_page
 
 PAGES = Path(__file__).parent / "pages"
 SITE = "https://books.toscrape.com/"
@@ -56,35 +56,28 @@ class TestFindLinks(unittest.TestCase):
         self.assertEqual(links.count(BOOK_URL), 1)
 
 
-class TestReadBook(unittest.TestCase):
-    def setUp(self):
-        self.book = read_book(page("book.html"), BOOK_URL)
-        self.assertIsInstance(self.book, dict, "read_book should give back a dict on a book page")
+class TestReadPage(unittest.TestCase):
+    def test_title_and_text(self):
+        html = ("<html><head><title>Hi</title></head>"
+                "<body><h1>One</h1><p>Two</p></body></html>")
+        self.assertEqual(read_page(html, SITE), {"title": "Hi", "text": "One Two"})
 
-    def test_not_a_book_page(self):
-        self.assertIsNone(read_book(page("index.html"), SITE + "index.html"))
+    def test_no_title(self):
+        self.assertEqual(read_page("<p>Hi</p>", SITE), {"title": None, "text": "Hi"})
 
-    def test_keys(self):
-        self.assertEqual(set(self.book), {"url", "upc", "title", "price", "rating", "in_stock", "category"})
+    def test_empty_page(self):
+        self.assertEqual(read_page("", SITE), {"title": None, "text": ""})
 
-    def test_url_title_upc(self):
-        self.assertEqual(self.book["url"], BOOK_URL)
-        self.assertEqual(self.book["title"], "A Light in the Attic")
-        self.assertEqual(self.book["upc"], "a897fe39b1053632")
+    def test_code_is_not_text(self):
+        html = ("<body><style>p {}</style><p>Hi</p>"
+                "<script>x()</script><noscript>Turn on JavaScript</noscript></body>")
+        self.assertEqual(read_page(html, SITE)["text"], "Hi")
 
-    def test_price_is_a_float(self):
-        self.assertEqual(self.book["price"], 51.77)
-        self.assertIsInstance(self.book["price"], float)
-
-    def test_rating_is_a_number(self):
-        self.assertEqual(self.book["rating"], 3)
-        self.assertIsInstance(self.book["rating"], int)
-
-    def test_in_stock_is_true_or_false(self):
-        self.assertIs(self.book["in_stock"], True)
-
-    def test_category(self):
-        self.assertEqual(self.book["category"], "Poetry")
+    def test_saved_page(self):
+        info = read_page(page("index.html"), SITE + "index.html")
+        self.assertEqual(info["title"], "All products | Books to Scrape - Sandbox")
+        self.assertIn("All products", info["text"])
+        self.assertIn("£51.77", info["text"])
 
 
 if __name__ == "__main__":
