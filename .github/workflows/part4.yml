@@ -1,0 +1,23 @@
+name: part4
+# Runs only when part 4's own files change (or by hand from the Actions tab).
+
+on:
+  push:
+    paths:
+      - "crawler.py"
+      - "tests/test_part4_crawler.py"
+      - ".github/workflows/part4.yml"
+      - ".github/workflows/_part.yml"
+  pull_request:
+    paths:
+      - "crawler.py"
+      - "tests/test_part4_crawler.py"
+      - ".github/workflows/part4.yml"
+      - ".github/workflows/_part.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    uses: ./.github/workflows/_part.yml
+    with:
+      test: test_part4_crawler

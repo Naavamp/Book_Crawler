@@ -1,24 +1,17 @@
-name: tests
+# Shared steps for the part1..part6 workflows. Each of those runs only when its own part changes.
+name: run one part's tests
 
 on:
-  push:
-  pull_request:
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      test:
+        required: true
+        type: string
 
 jobs:
-  part:
+  test:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        test:
-          - test_part1_settings
-          - test_part2_fetch
-          - test_part3_parsers
-          - test_part4_crawler
-          - test_part5_database
-          - test_part6_results
-    name: ${{ matrix.test }}
+    name: ${{ inputs.test }}
     services:
       postgres:
         image: postgres:16
@@ -40,4 +33,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install requests beautifulsoup4 "psycopg[binary]"
-      - run: python -m unittest tests/${{ matrix.test }}.py -v
+      - run: python -m unittest tests/${{ inputs.test }}.py -v

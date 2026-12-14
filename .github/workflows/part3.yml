@@ -1,0 +1,25 @@
+name: part3
+# Runs only when part 3's own files change (or by hand from the Actions tab).
+
+on:
+  push:
+    paths:
+      - "parsers.py"
+      - "tests/pages/**"
+      - "tests/test_part3_parsers.py"
+      - ".github/workflows/part3.yml"
+      - ".github/workflows/_part.yml"
+  pull_request:
+    paths:
+      - "parsers.py"
+      - "tests/pages/**"
+      - "tests/test_part3_parsers.py"
+      - ".github/workflows/part3.yml"
+      - ".github/workflows/_part.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    uses: ./.github/workflows/_part.yml
+    with:
+      test: test_part3_parsers
