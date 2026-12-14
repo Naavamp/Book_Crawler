@@ -1,3 +1,5 @@
+import json
+
 #Ariella
 
 # What you're doing: after the crawl, save the totals to totals.json, read them back,
@@ -22,14 +24,16 @@ def save_totals(db, counts, path="totals.json"):
        then add "books_in_db": db.count("books") and "categories_in_db": db.count("categories").
     3. with open(path, "w", encoding="utf-8") as f:  json.dump(totals, f, indent=2)
     """
-
+    totals = dict(counts)
+    totals["books_in_db"] = db.count("books")
+    totals["categories_in_db"] = db.count("categories")
+    with open(path, "w", encoding="utf-8") as f:  json.dump(totals, f, indent=2)
 
 def load_totals(path="totals.json"):
-    """Reads the JSON back into a dict.
+    """Reads the JSON back into a dict."""
 
-    Steps: with open(path, encoding="utf-8") as f:  return json.load(f)
-    """
-
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
 
 def check(totals, books=1000, categories=50):
     """Prints ok, or FAIL: <books> books, <categories> categories (the numbers in the database).
@@ -42,3 +46,12 @@ def check(totals, books=1000, categories=50):
        FAIL: 20 books, 1 categories
        (an f-string), and return False.
     """
+
+    books_in_db = totals["books_in_db"]
+    categories_in_db = totals["categories_in_db"]
+    if books_in_db == books and categories_in_db == categories:
+        print("ok")
+        return True
+    else:
+        print(f"FAIL: {books_in_db} books, {categories_in_db} categories")
+        return False

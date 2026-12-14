@@ -16,17 +16,12 @@ MISSING = SITE + "catalogue/missing.html"
 OUTSIDE = "https://www.example.com/about"
 
 
-def make_book(url, upc):
-    return {"url": url, "upc": upc, "title": upc, "price": 1.0,
-            "rating": 1, "in_stock": True, "category": "Poetry"}
-
-
-# url -> (links on that page, book or None). A url not in here is a 404.
+# url -> links on that page. A url not in here is a 404.
 FAKE_SITE = {
-    START: ([START, POETRY, BOOK1, OUTSIDE], None),
-    POETRY: ([START, BOOK1, BOOK2], None),
-    BOOK1: ([START, POETRY], make_book(BOOK1, "b1")),
-    BOOK2: ([START, MISSING], make_book(BOOK2, "b2")),
+    START: [START, POETRY, BOOK1, OUTSIDE],
+    POETRY: [START, BOOK1, BOOK2],
+    BOOK1: [START, POETRY],
+    BOOK2: [START, MISSING],
 }
 
 
@@ -38,20 +33,19 @@ class FakeFetcher:
 
 
 def fake_find_links(html, url):
-    return list(FAKE_SITE[url][0])
+    return list(FAKE_SITE[url])
 
 
-def fake_read_book(html, url):
-    return FAKE_SITE[url][1]
+def fake_read_page(html, url):
+    return {"title": "title of " + url, "text": "text of " + url}
 
 
 class FakeDB:
     def __init__(self):
-        self.pages, self.links, self.books, self.commits = [], [], [], 0
+        self.pages, self.links, self.commits = [], [], 0
 
-    def save_page(self, url, status): self.pages.append((url, status))
+    def save_page(self, url, status, title=None, text=None): self.pages.append((url, status))
     def save_link(self, from_url, to_url): self.links.append((from_url, to_url))
-    def save_book(self, book): self.books.append(book)
     def count(self, table): return len(getattr(self, table))
     def commit(self): self.commits += 1
 
@@ -59,9 +53,8 @@ class FakeDB:
 class CrawlerTest(unittest.TestCase):
     def setUp(self):
         patches = [mock.patch.object(crawler, "find_links", fake_find_links),
-                   mock.patch.object(crawler, "read_book", fake_read_book),
-                   mock.patch.object(crawler, "fetcher", FakeFetcher(), create=True),
-                   mock.patch.object(crawler, "make_fetcher", lambda url: FakeFetcher(), create=True)]
+                   mock.patch.object(crawler, "read_page", fake_read_page),
+                   mock.patch.object(crawler, "make_fetcher", lambda url: FakeFetcher())]
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
@@ -73,18 +66,20 @@ class CrawlerTest(unittest.TestCase):
 
 
 class TestVisit(CrawlerTest):
-    def test_book_page(self):
+    def test_found_page(self):
         self.assertEqual(crawler.visit(BOOK1),
-                         {"url": BOOK1, "status": 200, "links": [START, POETRY], "book": make_book(BOOK1, "b1")})
+                         {"url": BOOK1, "status": 200, "links": [START, POETRY],
+                          "title": "title of " + BOOK1, "text": "text of " + BOOK1})
 
     def test_missing_page(self):
-        self.assertEqual(crawler.visit(MISSING), {"url": MISSING, "status": 404, "links": [], "book": None})
+        self.assertEqual(crawler.visit(MISSING),
+                         {"url": MISSING, "status": 404, "links": [], "title": None, "text": None})
 
 
 class TestCrawl(CrawlerTest):
     def test_counts(self):
         db, counts = self.run_crawl()
-        self.assertEqual(counts, {"pages": 4, "books": 2, "external": 1, "broken": 1},
+        self.assertEqual(counts, {"pages": 4, "books": 0, "external": 1, "broken": 1},
                          "start from CrawlSettings().start, and visit each page once")
 
     def test_every_page_saved_once(self):
@@ -93,10 +88,6 @@ class TestCrawl(CrawlerTest):
         self.assertEqual(len(urls), len(set(urls)), "a page was visited twice")
         self.assertEqual(sorted(db.pages),
                          sorted([(START, 200), (POETRY, 200), (BOOK1, 200), (BOOK2, 200), (MISSING, 404)]))
-
-    def test_books_saved(self):
-        db, counts = self.run_crawl()
-        self.assertEqual(sorted(b["upc"] for b in db.books), ["b1", "b2"])
 
     def test_outside_page_not_visited(self):
         db, counts = self.run_crawl()

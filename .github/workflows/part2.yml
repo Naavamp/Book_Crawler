@@ -1,0 +1,25 @@
+name: part 2 fetch
+# Runs only when part 2's own files change (or by hand from the Actions tab).
+
+on:
+  push:
+    paths:
+      - "fetch.py"
+      - "tests/test_part2_fetch.py"
+      - ".github/workflows/part2.yml"
+      - ".github/workflows/_part.yml"
+      - "requirements.txt"
+  pull_request:
+    paths:
+      - "fetch.py"
+      - "tests/test_part2_fetch.py"
+      - ".github/workflows/part2.yml"
+      - ".github/workflows/_part.yml"
+      - "requirements.txt"
+  workflow_dispatch:
+
+jobs:
+  test:
+    uses: ./.github/workflows/_part.yml
+    with:
+      test: test_part2_fetch

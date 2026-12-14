@@ -1,0 +1,25 @@
+name: part 5 database
+# Runs only when part 5's own files change (or by hand from the Actions tab).
+
+on:
+  push:
+    paths:
+      - "database.py"
+      - "tests/test_part5_database.py"
+      - ".github/workflows/part5.yml"
+      - ".github/workflows/_part.yml"
+      - "requirements.txt"
+  pull_request:
+    paths:
+      - "database.py"
+      - "tests/test_part5_database.py"
+      - ".github/workflows/part5.yml"
+      - ".github/workflows/_part.yml"
+      - "requirements.txt"
+  workflow_dispatch:
+
+jobs:
+  test:
+    uses: ./.github/workflows/_part.yml
+    with:
+      test: test_part5_database
