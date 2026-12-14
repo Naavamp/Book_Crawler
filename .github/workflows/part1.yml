@@ -1,4 +1,4 @@
-name: part1
+name: part 1 settings
 # Runs only when part 1's own files change (or by hand from the Actions tab).
 
 on:
