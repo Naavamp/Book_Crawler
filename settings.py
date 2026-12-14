@@ -1,4 +1,5 @@
 ##Efrat
+# Finished: python -m unittest tests/test_part1_settings.py -v  shows OK
 
 class CrawlSettings:
     """Read-only settings. Every call gives back the same object (a Singleton, made in __new__).

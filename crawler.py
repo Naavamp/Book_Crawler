@@ -1,4 +1,11 @@
 ##Shulamit
+# What you're doing: run the crawl. Workers fetch and read pages (visit); the main thread
+#   keeps the frontier, the seen set, the counts and the database (crawl).
+# You're finished when:
+#   [ ] python -m unittest tests/test_part4_crawler.py -v  shows OK
+#       (it uses a fake site, so it doesn't wait for the other parts)
+#   [ ] Every "Still to fix" item in crawl's docstring is done
+#   [ ] With parts 2, 3, 5 and 6 merged, python main.py runs to the end on the projector
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from collections import deque
 from fetch import HttpFetcher
@@ -27,7 +34,21 @@ def crawl(db, counts):
       books    +1 for each of those pages that was a book page
       broken   +1 for each page that did not come back with 200
       external +1 for each link to another site (each time it is seen)
-    Returns counts."""
+    Returns counts.
+
+    Test this part:  python -m unittest tests/test_part4_crawler.py -v
+    (The test uses a fake site, so it works before parts 2, 3 and 5 are done.)
+
+    Still to fix (read through, not run yet):
+    1. fetcher = HttpFetcher stores the class, not an object, so fetcher.fetch(url)
+       fails. In visit, get the fetcher from the factory:
+       from settings import make_fetcher, CrawlSettings  then  make_fetcher(url).fetch(url)
+    2. Start from CrawlSettings().start, not a url typed into the code.
+    3. Use CrawlSettings().workers (4) threads, not 10.
+    4. Stop sending new pages once CrawlSettings().max_pages pages have been sent.
+    5. Call db.commit() at the end, or nothing is saved.
+    6. save_link is only called for links not seen before. Decide if the links table
+       should hold every link, and write the answer in the README."""
     base_url = "https://books.toscrape.com"
     max_num_threads = 10
     frontier = deque([base_url])

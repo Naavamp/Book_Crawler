@@ -182,5 +182,8 @@ check(load_totals())
 
 1. Each person makes a branch named for their part, such as `part-3-parsers`.
 2. Write your bodies. Keep every name, argument and return value above.
-3. Open a pull request. The owner of a different part reviews it.
-4. Merge in part order, 1 to 6. Then everyone pulls `main`, and `python main.py` is run once on the projector. It should end with `ok`.
+   The steps for each function are in its docstring, and the top of your file says when you're finished.
+3. Run your part's tests until they say OK: `python -m unittest tests/test_part<N>_<name>.py -v`
+   (for example `tests/test_part3_parsers.py`). To run every part's tests: `python -m unittest discover tests -v`.
+4. Open a pull request. The owner of a different part reviews it.
+5. Merge in part order, 1 to 6. Then everyone pulls `main`, and `python main.py` is run once on the projector. It should end with `ok`.

@@ -1,2 +1,7 @@
 .venv/
 *.xml
+
+__pycache__/
+*.pyc
+books.db
+totals.json
