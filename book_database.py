@@ -11,7 +11,7 @@ class BookDB:
         self.conn.execute("CREATE TABLE categories (id SERIAL PRIMARY KEY, name TEXT UNIQUE);")
 
         self.conn.execute("CREATE TABLE books (upc TEXT PRIMARY KEY, title TEXT,"
-                          " price REAL,rating INTEGER, in_stock INTEGER, url TEXT,"
+                          " price REAL,rating INTEGER, in_stock BOOLEAN, url TEXT,"
                           "category_id INTEGER REFERENCES categories(id));")
 
         self.conn.execute("CREATE TABLE pages (url TEXT PRIMARY KEY, status INTEGER, title TEXT, text TEXT)")
@@ -33,7 +33,7 @@ class BookDB:
         category_id = curr.fetchone()[0]
         self.conn.execute(
             "INSERT INTO books (upc, title, price, rating, in_stock, url, category_id) VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (upc) DO NOTHING",
-            (book["upc"], book["title"], book["price"], book["rating"], int(book["in_stock"]), book["url"], category_id))
+            (book["upc"], book["title"], book["price"], book["rating"], book["in_stock"], book["url"], category_id))
 
     def count(self, table):
         """Number of rows in that table."""
