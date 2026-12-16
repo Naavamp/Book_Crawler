@@ -1,7 +1,7 @@
 import time
 
 from crawler import crawl
-from book_database import GeneralDB
+from general_database import GeneralDB
 from results import check, load_totals, save_totals
 from settings import CrawlSettings
 
