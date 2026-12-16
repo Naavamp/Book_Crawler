@@ -1,20 +1,22 @@
 """Contract test. Run from the repo folder:  python -m unittest tests/test_contract.py -v
 
-Checks that every function in docs/CONTRACTS.md exists, takes the agreed arguments,
-and gives back the agreed shape. It passes on the stubs, and it must keep passing
-as each team replaces its stubs with real code. It does not check that the answers
-are right; each team's own tests do that.
+Checks names, arguments and shapes only: that every function and GeneralDB method in
+docs/CONTRACTS.md exists, takes the agreed arguments (extra optional arguments after
+them are allowed), and gives back the agreed shape. It does NOT check that the answers
+are right; each team's own tests do that. It passes on the stubs, and it must keep
+passing as each team replaces its stubs with real code.
 
 Functions that need the database get a fake one, so this test needs no database."""
 import inspect
 import unittest
 
 import crawler
+import general_database
 import link_map
 import products
 import search
 
-PRODUCT_KEYS = {"url": str, "name": str, "price": float, "in_stock": bool, "category": str}
+PRODUCT_KEYS = {"url": str, "name": str, "price": (int, float), "in_stock": bool, "category": str}
 RESULT_KEYS = {"url": str, "title": str, "score": (int, float), "preview": str}
 PRODUCT_PAGE = "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html"
 OTHER_PAGE = "https://books.toscrape.com/catalogue/category/books/poetry_23/index.html"
@@ -27,7 +29,16 @@ class FakeDB:
 
 
 def arguments(function):
-    return list(inspect.signature(function).parameters)
+    return list(inspect.signature(function).parameters.values())
+
+
+def check_arguments(test, function, names):
+    """The agreed names come first, in order; anything after them must be optional."""
+    params = arguments(function)
+    test.assertEqual([p.name for p in params[:len(names)]], names)
+    for extra in params[len(names):]:
+        test.assertIsNot(extra.default, inspect.Parameter.empty,
+                         f"extra argument {extra.name!r} must have a default")
 
 
 class TestArguments(unittest.TestCase):
@@ -43,10 +54,34 @@ class TestArguments(unittest.TestCase):
         }
         for function, names in agreed.items():
             with self.subTest(function=function.__name__):
-                self.assertEqual(arguments(function), names)
+                check_arguments(self, function, names)
 
     def test_search_limit_defaults_to_10(self):
         self.assertEqual(inspect.signature(search.search).parameters["limit"].default, 10)
+
+
+DB_METHODS = {
+    "__init__": ["self", "address"],
+    "save_page": ["self", "url", "status", "title", "text"],
+    "save_title": ["self", "title"],
+    "save_text": ["self", "text"],
+    "save_link": ["self", "from_url", "to_url"],
+    "save_product": ["self", "product"],
+    "commit": ["self"],
+}
+
+
+class TestDatabase(unittest.TestCase):
+    # GeneralDB is not built yet (see docs/CONTRACTS.md), so this check is expected to
+    # fail. Team A: remove this decorator once GeneralDB has every method below.
+    @unittest.expectedFailure
+    def test_generaldb_has_every_contract_method(self):
+        db_class = general_database.GeneralDB
+        for name, names in DB_METHODS.items():
+            with self.subTest(method=name):
+                method = db_class.__dict__.get(name)
+                self.assertIsNotNone(method, f"GeneralDB.{name} is missing")
+                check_arguments(self, method, names)
 
 
 class TestShapes(unittest.TestCase):

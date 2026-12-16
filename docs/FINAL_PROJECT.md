@@ -36,10 +36,10 @@ Each team is graded on its own part and on the whole program running from crawl 
 
 ### Which sites you may crawl
 
-Only these, one site per crawl, never following links to another site:
+Only these, one site per crawl, never following links to another site. Three of them are one section of a bigger site (webscraper.io/test-sites, realpython.github.io/fake-jobs, sandbox.oxylabs.io/products): there the crawl stays inside that section's path, not just on the same host.
 
 - books.toscrape.com and quotes.toscrape.com
-- sandbox.oxylabs.io
+- sandbox.oxylabs.io/products
 - webscraper.io/test-sites (the static pages)
 - realpython.github.io/fake-jobs
 - any other site the instructor approves first
@@ -56,8 +56,8 @@ Each team keeps `docs/DECISIONS-TEAM-A.md` (or B, C). For every real choice, wri
 
 **Must do**
 
-- The crawler works on any approved site named in the settings, and stays on that site.
-- It follows `robots.txt`, waits between requests, sends the class user agent, and stops at `max_pages`.
+- The crawler works on any approved site named in the settings, and stays inside the approved section of the site (same host and same starting path).
+- Team A adds the crawl rules: it checks `robots.txt` before each request, sends the class user agent, waits at least 1 second between requests, and enforces `max_pages` (never saves more pages than that).
 - One bad page never stops the crawl. A very long title, an odd character or a page that does not answer is logged, and the crawl goes on.
 - Every link is saved each time it is found, not only the first time.
 - `top_linked(db, n)` in `link_map.py` returns the pages most linked to.

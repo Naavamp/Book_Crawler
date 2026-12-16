@@ -38,12 +38,18 @@ A **result dict**:
 
 ### The database
 
-The database class is `GeneralDB` in `general_database.py`. These methods are part of the contract:
+The database class is `GeneralDB` in `general_database.py`.
+
+> **Not built yet.** Today `GeneralDB` has only `count()` and `commit()`: it has no constructor, none of the save methods below, and no `products` table. This section is the target Team A (and Team B, for `save_product`) builds to, not a description of what exists now. `crawler.py` already calls `save_page`, `save_title`, `save_text` and `save_link`, so the crawler cannot save anything until they exist.
+
+These methods are part of the contract:
 
 | Method | Owner | What it does |
 | --- | --- | --- |
-| `GeneralDB(address)` | A | connects, and makes the tables if they are missing |
+| `GeneralDB(address)` | A | connects, and creates any table that is missing. It never drops a table or deletes rows. |
 | `save_page(url, status, title, text)` | A | saves one row in `pages` |
+| `save_title(title)` | A | saves a page title (`crawler.py` calls it for each page that has one) |
+| `save_text(text)` | A | saves a page's text (`crawler.py` calls it for each page that has text) |
 | `save_link(from_url, to_url)` | A | saves one row in `links`, every time a link is found |
 | `save_product(product)` | B | saves one product dict in `products`, once per product |
 | `commit()` | A | saves the changes |
@@ -56,7 +62,7 @@ The database class is `GeneralDB` in `general_database.py`. These methods are pa
 
 Team C decides how to store its own index, and lists its tables here once it decides.
 
-`tests/test_contract.py` checks every function in this file: that it exists, takes these arguments, and gives back this shape. It must pass before any pull request is merged.
+`tests/test_contract.py` checks every function and `GeneralDB` method in this file: that it exists, takes the agreed arguments (extra optional arguments after them are allowed), and gives back the agreed shape. It checks names, arguments and shapes only, not that the answers are right; each team's own tests do that. It must pass before any pull request is merged. Until `GeneralDB` is built, its check is marked as an expected failure; Team A removes that mark when it builds `GeneralDB`.
 
 ## How teams talk to each other
 
@@ -69,7 +75,7 @@ All of it is written down in GitHub, so anyone can see what was asked and what w
 1. Open an issue with the **Contract change** template. Say what changes, why, and which teams use it.
 2. Every team that uses that function answers in the issue: OK, or what they need instead.
 3. Once they agree, open one pull request that changes all of these together: this file, the stub or the real function, and `tests/test_contract.py`. Link the issue in it.
-4. One person from every affected team approves the pull request. Then it is merged.
+4. Someone from every affected team approves the pull request, and ticks their team's box in the pull request template. Then it is merged. GitHub does not check this for you (see below); the class rule is that nobody merges a contract change until every affected team's box is ticked.
 
 **Everything else** (your own team's code, your extras): an ordinary pull request, reviewed by someone from another team.
 
@@ -79,4 +85,4 @@ All of it is written down in GitHub, so anyone can see what was asked and what w
 
 - Create the labels `team-a`, `team-b`, `team-c` and `contract`.
 - Fill in `.github/CODEOWNERS` with each team's GitHub usernames.
-- In the repository's branch protection for `main`, turn on "Require a pull request before merging" and "Require review from Code Owners". Then a change to this file cannot be merged until every team has approved it.
+- In the repository's branch protection for `main`, turn on "Require a pull request before merging" and "Require review from Code Owners". GitHub then needs **one** approval from **any one** of the code owners listed for a changed file, not one from each team. So it stops a change that no owner has seen, but it does not make every team approve. The per-team approval is the class rule in step 4 above, recorded in the pull request template's team checkboxes.
