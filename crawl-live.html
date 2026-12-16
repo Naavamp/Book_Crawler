@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Live crawl</title>
+<style>
+:root{--bg:#f2f5f7;--fg:#16212a;--mut:#617080;--card:#fff;--line:#dbe2e8;--err:#d23b3b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161b;--fg:#e6edf2;--mut:#8a99a6;--card:#18212a;--line:#27333d;--err:#f0645f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10161b;--fg:#e6edf2;--mut:#8a99a6;--card:#18212a;--line:#27333d;--err:#f0645f;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif}
+main{max-width:880px;margin:0 auto;padding:22px 16px 44px}
+h1{margin:0;font-size:26px;letter-spacing:-.01em}
+.sub{margin:4px 0 18px;color:var(--mut);max-width:60ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-bottom:16px}
+.stat{border-left:3px solid var(--line);padding:2px 0 2px 10px}
+.stat b{display:block;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+.stat span{color:var(--mut);font-size:13px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.panel h2{margin:0 0 8px;font-size:14px;font-weight:600}
+.lane{display:flex;align-items:center;gap:10px;padding:5px 0;border-top:1px solid var(--line)}
+.lane:first-of-type{border-top:0}
+.lane b{min-width:78px;font-weight:600;font-size:14px}
+.lane .u{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut);font-size:13px}
+.lane.on .u{color:var(--fg)}
+.dot{width:11px;height:11px;border-radius:50%;opacity:.25;flex:none}
+.lane.on .dot{opacity:1;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 22%,transparent)}
+canvas{display:block;width:100%;cursor:pointer}
+.hint{margin:6px 0 0;color:var(--mut);font-size:12.5px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+button,select,.file{font:inherit;font-size:14px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button.main{background:var(--fg);color:var(--bg);border-color:var(--fg);min-width:78px}
+button:focus-visible,select:focus-visible,.file:focus-within,input[type=range]:focus-visible{outline:2px solid #3b8fd4;outline-offset:2px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+input[type=range]{width:100%;margin:2px 0 8px}
+ul{list-style:none;margin:0;padding:0}
+li{padding:3px 0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li i{font-style:normal;display:inline-block;min-width:34px;font-weight:600}
+.good{color:#2a9d6f}.bad{color:var(--err)}
+#msg{color:var(--err);font-size:13px;min-height:1em;margin:0 0 6px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:5px 8px;border-top:1px solid var(--line)}
+th{border-top:0;color:var(--mut);font-weight:600;font-size:13px}
+td.bar{width:40%}td.bar i{display:block;height:10px;border-radius:3px;background:#2a9d8f}
+</style>
+</head>
+<body>
+<main>
+<h1>Live crawl</h1>
+<p class="sub">Each bar is one page, drawn when a worker thread finishes fetching it. Run the same crawl with a different number of workers and compare the times.</p>
+
+<div class="ctl">
+  <label>Site <select id="site"></select></label>
+  <label>Workers <select id="workers"></select></label>
+  <label>Pages <select id="limit"></select></label>
+  <button class="main" id="start">Start</button>
+  <button id="stop" disabled>Stop</button>
+</div>
+<p id="msg"></p>
+
+<div class="stats">
+  <div class="stat"><b id="sThreads">0</b><span>workers</span></div>
+  <div class="stat"><b id="sDone">0</b><span>pages crawled</span></div>
+  <div class="stat"><b id="sErr">0</b><span>failed</span></div>
+  <div class="stat"><b id="sTime">0.0 s</b><span>time</span></div>
+  <div class="stat"><b id="sRate">0</b><span>pages per second</span></div>
+</div>
+
+<div class="panel"><h2>Runs</h2><table><thead><tr><th>Site</th><th>Workers</th><th>Pages</th><th>Time</th><th>Pages per second</th><th></th></tr></thead><tbody id="runs"><tr><td colspan="6">No runs yet.</td></tr></tbody></table></div>
+<div class="panel"><h2>Timeline</h2><canvas id="cv"></canvas><p class="hint">One row per worker, left to right is time. Red bars failed.</p></div>
+<div class="panel"><h2>Workers</h2><div id="lanes"></div></div>
+<div class="panel"><h2>Just finished</h2><ul id="feed"></ul></div>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const COL=['#2a9d8f','#e9a23b','#7b6cf6','#e0597a','#3b8fd4','#8cb33e'];
+const short=u=>u.replace(/^https?:\/\/[^/]+/,'')||u;
+let ev=[],wk=[],dur=0,running=false,wasRunning=false,current=null,runs=[],filled=false;
+
+function fill(id,list,pick){$(id).innerHTML=list.map(v=>`<option${v==pick?' selected':''}>${esc(v)}</option>`).join('')}
+
+function load(arr){
+  ev=arr.map(e=>({t:+e.t,w:e.worker,url:String(e.url),status:e.status,end:+e.t+(e.ms||0)/1000}));
+  ev.sort((a,b)=>a.end-b.end);
+  const n=+(arr.find(e=>e.workers)||{}).workers||(current&&current.workers)||1;
+  wk=Array.from({length:n},(_,i)=>i+1);
+  const t0=ev.length?Math.min(...ev.map(e=>e.t)):0;
+  ev.forEach(e=>{e.t-=t0;e.end-=t0;e.row=wk.indexOf(e.w)});
+  dur=ev.length?Math.max(...ev.map(e=>e.end)):0;
+}
+const ok=()=>ev.filter(e=>e.status===200).length;
+const rate=()=>dur>0?ok()/dur:0;
+
+function render(){
+  $('sThreads').textContent=wk.length;
+  $('sDone').textContent=ok();
+  $('sErr').textContent=ev.filter(e=>e.status!==200).length;
+  $('sTime').textContent=dur.toFixed(1)+' s';
+  $('sRate').textContent=rate().toFixed(1);
+  $('lanes').innerHTML=wk.map((w,i)=>{
+    const mine=ev.filter(e=>e.w===w),a=mine[mine.length-1];
+    return `<div class="lane${running&&a?' on':''}"><i class="dot" style="background:${COL[i%6]};color:${COL[i%6]}"></i><b>Worker ${esc(w)}</b><span class="u">${mine.length} pages${a?' · last: '+esc(short(a.url)):''}</span></div>`;
+  }).join('');
+  $('feed').innerHTML=ev.slice(-8).reverse().map(e=>`<li><i class="${e.status===200?'good':'bad'}">${esc(e.status)}</i>${esc(short(e.url))}</li>`).join('')||'<li>Nothing yet. Press Start.</li>';
+  const best=Math.max(...runs.map(r=>r.rate),0)||1;
+  $('runs').innerHTML=runs.map(r=>`<tr><td>${esc(r.site)}</td><td>${r.workers}</td><td>${r.pages}</td><td>${r.time.toFixed(1)} s</td><td>${r.rate.toFixed(1)}</td><td class="bar"><i style="width:${(r.rate/best*100).toFixed(0)}%"></i></td></tr>`).join('')||'<tr><td colspan="6">No runs yet.</td></tr>';
+  $('start').disabled=running;$('stop').disabled=!running;
+  draw();
+}
+function draw(){
+  const c=$('cv'),d=window.devicePixelRatio||1,W=c.clientWidth,rh=wk.length>8?12:28,H=Math.max(1,wk.length)*rh+20;
+  c.style.height=H+'px';c.width=W*d;c.height=H*d;
+  const g=c.getContext('2d');g.scale(d,d);
+  const span=Math.max(dur,5);
+  g.fillStyle=css('--line');wk.forEach((w,i)=>g.fillRect(0,i*rh+rh-1,W,1));
+  ev.forEach(e=>{
+    g.fillStyle=e.status===200?COL[e.row%6]:css('--err');
+    g.fillRect(e.t/span*W,e.row*rh+2,Math.max(2,(e.end-e.t)/span*W),rh-5);
+  });
+  g.fillStyle=css('--mut');g.font='11px system-ui,sans-serif';
+  g.fillText('0 s',0,H-3);g.textAlign='right';g.fillText(span.toFixed(0)+' s',W,H-3);g.textAlign='left';
+}
+
+async function poll(){
+  try{
+    const s=await (await fetch('/status',{cache:'no-store'})).json();
+    if(!filled){fill('site',s.sites,'books');fill('workers',s.workers,4);fill('limit',s.limits,100);filled=true}
+    running=s.running;
+    if(current||running)load(s.events);
+    if(s.error)$('msg').textContent='The crawler stopped with an error: '+s.error;
+    if(wasRunning&&!running&&current){
+      runs.push({site:current.site,workers:current.workers,pages:ok(),time:dur,rate:rate()});
+      current=null;
+    }
+    wasRunning=running;
+    render();
+  }catch(x){$('msg').textContent='Lost the connection. Is live_view.py still running?'}
+  setTimeout(poll,400);
+}
+$('start').onclick=async()=>{
+  const p=new URLSearchParams({site:$('site').value,workers:$('workers').value,limit:$('limit').value});
+  $('msg').textContent='';
+  const r=await fetch('/start?'+p,{method:'POST'});
+  const j=await r.json();
+  if(!r.ok){$('msg').textContent=j.error;return}
+  current={site:$('site').value,workers:+$('workers').value};
+  ev=[];dur=0;wk=Array.from({length:current.workers},(_,i)=>i+1);running=true;wasRunning=true;render();
+};
+$('stop').onclick=()=>fetch('/stop',{method:'POST'});
+addEventListener('resize',draw);
+poll();
+</script>
+</body>
+</html>
