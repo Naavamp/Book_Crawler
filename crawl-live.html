@@ -55,7 +55,7 @@ td.bar{width:40%}td.bar i{display:block;height:10px;border-radius:3px;background
 <div class="ctl">
   <label>Start page <select id="start_url"></select></label>
   <label>Workers <input id="workers" type="number" min="1" max="20" step="1"></label>
-  <label>Delay (s) <input id="delay" type="number" min="0.1" max="2" step="0.1"></label>
+  <label>Delay (s) <input id="delay" type="number" min="1" max="5" step="0.5"></label>
   <label>Max pages <input id="max_pages" type="number" min="10" max="500" step="10"></label>
   <label title=""><input type="checkbox" id="save"> Save to the database</label>
   <button id="reset">Back to settings.py</button>
@@ -74,7 +74,7 @@ td.bar{width:40%}td.bar i{display:block;height:10px;border-radius:3px;background
   <div class="stat"><b id="sRate">0</b><span>pages per second</span></div>
 </div>
 
-<div class="panel"><h2>Runs</h2><table><thead><tr><th>Site</th><th>Workers</th><th>Delay</th><th>Saved</th><th>Pages</th><th>Time</th><th>Pages per second</th><th></th></tr></thead><tbody id="runs"><tr><td colspan="8">No runs yet.</td></tr></tbody></table></div>
+<div class="panel"><h2>Runs</h2><table><thead><tr><th>Site</th><th>Workers</th><th>Delay</th><th>Saved</th><th>Pages</th><th>Time</th><th>Pages per second</th><th>Result</th><th></th></tr></thead><tbody id="runs"><tr><td colspan="9">No runs yet.</td></tr></tbody></table></div>
 <div class="panel"><h2>Timeline</h2><canvas id="cv"></canvas><p class="hint">One row per worker, left to right is time. Red bars failed.</p></div>
 <div class="panel"><h2>Workers</h2><div id="lanes"></div></div>
 <div class="panel"><h2>Just finished</h2><ul id="feed"></ul></div>
@@ -85,7 +85,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const COL=['#2a9d8f','#e9a23b','#7b6cf6','#e0597a','#3b8fd4','#8cb33e'];
 const short=u=>u.replace(/^https?:\/\/[^/]+/,'')||u;
-let defaults={},ev=[],wk=[],dur=0,running=false,wasRunning=false,current=null,runs=[],filled=false;
+let defaults={},ev=[],wk=[],dur=0,running=false,runs=[],filled=false;
 
 function setForm(v){$('start_url').value=v.start;$('workers').value=v.workers;$('delay').value=v.delay;$('max_pages').value=v.max_pages}
 function fill(id,list,pick){$(id).innerHTML=list.map(v=>`<option${v==pick?' selected':''}>${esc(v)}</option>`).join('')}
@@ -93,7 +93,8 @@ function fill(id,list,pick){$(id).innerHTML=list.map(v=>`<option${v==pick?' sele
 function load(arr){
   ev=arr.map(e=>({t:+e.t,w:e.worker,url:String(e.url),status:e.status,end:+e.t+(e.ms||0)/1000}));
   ev.sort((a,b)=>a.end-b.end);
-  const n=+(arr.find(e=>e.workers)||{}).workers||(current&&current.workers)||1;
+  const last=runs[runs.length-1];
+  const n=+(arr.find(e=>e.workers)||{}).workers||(last&&last.workers)||1;
   wk=Array.from({length:n},(_,i)=>i+1);
   const t0=ev.length?Math.min(...ev.map(e=>e.t)):0;
   ev.forEach(e=>{e.t-=t0;e.end-=t0;e.row=wk.indexOf(e.w)});
@@ -113,8 +114,10 @@ function render(){
     return `<div class="lane${running&&a?' on':''}"><i class="dot" style="background:${COL[i%6]};color:${COL[i%6]}"></i><b>Worker ${esc(w)}</b><span class="u">${mine.length} pages${a?' · last: '+esc(short(a.url)):''}</span></div>`;
   }).join('');
   $('feed').innerHTML=ev.slice(-8).reverse().map(e=>`<li><i class="${e.status===200?'good':'bad'}">${esc(e.status)}</i>${esc(short(e.url))}</li>`).join('')||'<li>Nothing yet. Press Start.</li>';
-  const best=Math.max(...runs.map(r=>r.rate),0)||1;
-  $('runs').innerHTML=runs.map(r=>`<tr><td>${esc(r.site)}</td><td>${r.workers}</td><td>${r.delay} s</td><td>${r.saved?'yes':'no'}</td><td>${r.pages}</td><td>${r.time.toFixed(1)} s</td><td>${r.rate.toFixed(1)}</td><td class="bar"><i style="width:${(r.rate/best*100).toFixed(0)}%"></i></td></tr>`).join('')||'<tr><td colspan="8">No runs yet.</td></tr>';
+  const shown=runs.map(r=>({...r,rate:r.seconds>0?r.pages/r.seconds:0}));
+  const best=Math.max(...shown.map(r=>r.rate),0)||1;
+  const RESULT={running:'running',done:'done',stopped:'stopped',failed:'failed'};
+  $('runs').innerHTML=shown.map(r=>`<tr><td>${esc(r.site)}</td><td>${r.workers}</td><td>${r.delay} s</td><td>${r.saved?'yes':'no'}</td><td>${r.pages}</td><td>${(+r.seconds).toFixed(1)} s</td><td>${r.rate.toFixed(1)}</td><td class="${r.status==='failed'?'bad':''}" title="${esc(r.error||'')}">${esc(RESULT[r.status]||r.status)}</td><td class="bar"><i style="width:${(r.rate/best*100).toFixed(0)}%"></i></td></tr>`).reverse().join('')||'<tr><td colspan="9">No runs yet.</td></tr>';
   $('start').disabled=running;$('stop').disabled=!running;
   draw();
 }
@@ -136,16 +139,12 @@ async function poll(){
   try{
     const s=await (await fetch('/status',{cache:'no-store'})).json();
     if(!filled){defaults=s.settings;fill('start_url',s.sites,defaults.start);setForm(defaults);filled=true}
-    running=s.running;
+    running=s.running;runs=s.runs||[];
     $('save').disabled=!s.database.ready;if(!s.database.ready)$('save').checked=false;
     $('dbnote').textContent='Database: '+s.database.reason;
-    if(current||running)load(s.events);
-    if(s.error)$('msg').textContent='The crawler stopped with an error: '+s.error;
-    if(wasRunning&&!running&&current){
-      runs.push({site:current.site,workers:current.workers,delay:current.delay,saved:current.saved,pages:ok(),time:dur,rate:rate()});
-      current=null;
-    }
-    wasRunning=running;
+    load(s.events);
+    const last=runs[runs.length-1];
+    $('msg').textContent=last&&last.status==='failed'?'The last run stopped with an error: '+last.error:'';
     render();
   }catch(x){$('msg').textContent='Lost the connection. Is live_view.py still running?'}
   setTimeout(poll,400);
@@ -156,8 +155,7 @@ $('start').onclick=async()=>{
   const r=await fetch('/start?'+p,{method:'POST'});
   const j=await r.json();
   if(!r.ok){$('msg').textContent=j.error;return}
-  current={site:short($('start_url').value.replace(/^https?:\/\//,'').split('/')[0]),workers:+$('workers').value,delay:+$('delay').value,saved:$('save').checked};
-  ev=[];dur=0;wk=Array.from({length:current.workers},(_,i)=>i+1);running=true;wasRunning=true;render();
+  ev=[];dur=0;running=true;render();
 };
 $('reset').onclick=()=>setForm(defaults);
 $('stop').onclick=()=>fetch('/stop',{method:'POST'});
