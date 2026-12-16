@@ -4,11 +4,19 @@ class GeneralDB:
 
     def __init__(self, path):
         self.conn = psycopg.connect(path)
-        self.conn.execute("DROP TABLE IF EXISTS title, text")
+        self.conn.execute("DROP TABLE IF EXISTS title, text, pages, links")
         self.conn.execute("CREATE TABLE IF NOT EXISTS title (id SERIAL PRIMARY KEY, name VARCHAR(255))")
         self.conn.execute("CREATE TABLE IF NOT EXISTS text (id SERIAL PRIMARY KEY, content TEXT)")
+        self.conn.execute("CREATE TABLE IF NOT EXISTS pages (id SERIAL PRIMARY KEY, url VARCHAR(255), status INTEGER, title VARCHAR(255), text TEXT)")
+        self.conn.execute("CREATE TABLE IF NOT EXISTS links (id SERIAL PRIMARY KEY, from_url VARCHAR(255), to_url VARCHAR(255))")
         self.conn.commit()
 
+    def save_page(self, url, status, title=None, text=None):
+        self.conn.execute("INSERT INTO pages(url, status, title, text) VALUES (%s, %s, %s, %s)",
+                          (url, status, title, text))
+
+    def save_link(self, from_url, to_url):
+        self.conn.execute("INSERT INTO links(from_url, to_url) VALUES (%s, %s)", (from_url, to_url))
 
     def save_title(self, title):
         self.conn.execute("INSERT INTO title (name) VALUES (%s)", (title,))
