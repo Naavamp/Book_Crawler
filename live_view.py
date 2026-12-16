@@ -4,10 +4,12 @@ Run it from the repo folder:
     python live_view.py
 Then open http://localhost:8000/crawl-live.html (it opens by itself if it can).
 
-Pick a site, a number of workers and a page limit, then press Start.
-It runs the real crawler (crawler.py, fetch.py, parsers.py) with that many workers,
+The page starts with the values in settings.py. Change the start page, the number of
+workers, the delay or the page limit, then press Start. It runs the real crawler
+(crawler.py, fetch.py, parsers.py) with those settings for that run only,
 and the page shows each page as a worker finishes it.
-It does not save anything to the database, so it works before the database part is done.
+Tick "Save to the database" to have the run use GeneralDB from general_database.py.
+Left unticked, nothing is saved, so the page works before the database part is done.
 """
 import json
 import os
@@ -21,12 +23,20 @@ import crawler
 from settings import CrawlSettings
 
 PORT = 8000
-SITES = {
-    "books": "https://books.toscrape.com/index.html",
-    "quotes": "https://quotes.toscrape.com/",
-}
-WORKER_CHOICES = [1, 2, 4, 8, 20]
-LIMIT_CHOICES = [50, 100, 200]
+# The sites the class may crawl. The start page in settings.py is added to this list when the page loads.
+SITES = [
+    "https://books.toscrape.com/index.html",
+    "https://quotes.toscrape.com/",
+    "https://sandbox.oxylabs.io/products",
+    "https://webscraper.io/test-sites/e-commerce/static",
+    "https://realpython.github.io/fake-jobs/",
+]
+# What settings.py says, read once when this program starts. Each run changes these
+# for that run only and puts them back after; settings.py itself is never changed.
+DEFAULTS = {name: getattr(CrawlSettings, name) for name in ("start", "workers", "delay", "max_pages")}
+if DEFAULTS["start"] not in SITES:
+    SITES.insert(0, DEFAULTS["start"])
+LIMITS = {"workers": (1, 20), "delay": (0.1, 2.0), "max_pages": (10, 500)}
 
 state = {"running": False, "stop": False, "error": None}
 state_lock = threading.Lock()
@@ -41,8 +51,28 @@ class NoDatabase:
     def commit(self): pass
 
 
-def run_crawl(site, workers, limit):
-    """Runs the class crawler on a background thread, stopping after `limit` pages."""
+DB_METHODS = ("save_page", "save_link", "save_title", "save_text", "commit")
+
+
+def database_check():
+    """Whether a run can save to the class database yet, and if not, why not."""
+    try:
+        from general_database import GeneralDB
+    except Exception as e:
+        return False, f"general_database.py does not load: {e}"
+    missing = [m for m in DB_METHODS if not hasattr(GeneralDB, m)]
+    if "__init__" not in GeneralDB.__dict__:
+        missing.insert(0, "__init__ (connecting)")
+    if missing:
+        return False, "GeneralDB is missing: " + ", ".join(missing)
+    if not str(getattr(CrawlSettings, "db_file", "") or "").startswith("postgres"):
+        return False, "No database address: set DATABASE_URL in the .env file"
+    return True, "GeneralDB is ready. Saving clears its tables first."
+
+
+def run_crawl(chosen, save):
+    """Runs the class crawler on a background thread with the chosen settings."""
+    limit = chosen["max_pages"]
     real_visit = crawler.visit
     started = [0]
     count_lock = threading.Lock()
@@ -58,15 +88,22 @@ def run_crawl(site, workers, limit):
             return {"url": url, "status": -1, "links": [], "title": None, "text": None}
         return real_visit(url)
 
-    CrawlSettings.start = SITES[site]
-    CrawlSettings.workers = workers
+    for name, value in chosen.items():
+        setattr(CrawlSettings, name, value)  # the class attribute, for this run only
     crawler.visit = visit_with_limit
     try:
-        crawler.crawl(NoDatabase(), {"pages": 0, "external": 0, "broken": 0})
+        if save:
+            from general_database import GeneralDB
+            db = GeneralDB(CrawlSettings.db_file)
+        else:
+            db = NoDatabase()
+        crawler.crawl(db, {"pages": 0, "external": 0, "broken": 0})
     except Exception as e:
         state["error"] = f"{type(e).__name__}: {e}"
     finally:
         crawler.visit = real_visit
+        for name, value in DEFAULTS.items():
+            setattr(CrawlSettings, name, value)
         with state_lock:
             state["running"] = False
 
@@ -105,8 +142,9 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/status":
             self.send_json({"running": state["running"], "error": state["error"],
-                            "events": read_log(), "sites": list(SITES),
-                            "workers": WORKER_CHOICES, "limits": LIMIT_CHOICES})
+                            "events": read_log(), "sites": SITES,
+                            "settings": DEFAULTS, "limits": LIMITS,
+                            "database": dict(zip(("ready", "reason"), database_check()))})
         elif path == "/":
             self.send_response(302)
             self.send_header("Location", "/crawl-live.html")
@@ -124,22 +162,31 @@ class Handler(SimpleHTTPRequestHandler):
         if url.path != "/start":
             self.send_json({"error": "unknown"}, 404)
             return
-        site = query.get("site", ["books"])[0]
         try:
-            workers = int(query.get("workers", ["4"])[0])
-            limit = int(query.get("limit", ["100"])[0])
-        except ValueError:
-            workers, limit = 0, 0
-        if site not in SITES or workers not in WORKER_CHOICES or limit not in LIMIT_CHOICES:
-            self.send_json({"error": "pick a site, workers and page limit from the lists"}, 400)
+            chosen = {
+                "start": query["start"][0],
+                "workers": int(query["workers"][0]),
+                "delay": float(query["delay"][0]),
+                "max_pages": int(query["max_pages"][0]),
+            }
+        except (KeyError, ValueError):
+            chosen = None
+        bad = chosen is None or chosen["start"] not in SITES or any(
+            not low <= chosen[name] <= high for name, (low, high) in LIMITS.items())
+        if bad:
+            self.send_json({"error": "Pick a listed site. Workers 1 to 20, delay 0.1 to 2 seconds, pages 10 to 500."}, 400)
+            return
+        save = query.get("save", ["0"])[0] == "1"
+        if save and not database_check()[0]:
+            self.send_json({"error": "Can't save yet. " + database_check()[1]}, 400)
             return
         with state_lock:
             if state["running"]:
                 self.send_json({"error": "a crawl is already running"}, 409)
                 return
             state.update(running=True, stop=False, error=None)
-        crawl_log.reset(workers=workers)  # clear the last run's lines before the page reads again
-        threading.Thread(target=run_crawl, args=(site, workers, limit), daemon=True).start()
+        crawl_log.reset(workers=chosen["workers"])  # clear the last run's lines before the page reads again
+        threading.Thread(target=run_crawl, args=(chosen, save), daemon=True).start()
         self.send_json({"ok": True})
 
 
