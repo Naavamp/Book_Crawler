@@ -2,6 +2,8 @@
 
 [![part 1 settings](https://github.com/Naavamp/Book_Crawler/actions/workflows/part1.yml/badge.svg?branch=main)](https://github.com/Naavamp/Book_Crawler/actions/workflows/part1.yml) [![part 2 fetch](https://github.com/Naavamp/Book_Crawler/actions/workflows/part2.yml/badge.svg?branch=main)](https://github.com/Naavamp/Book_Crawler/actions/workflows/part2.yml) [![part 3 parsers](https://github.com/Naavamp/Book_Crawler/actions/workflows/part3.yml/badge.svg?branch=main)](https://github.com/Naavamp/Book_Crawler/actions/workflows/part3.yml) [![part 4 crawler](https://github.com/Naavamp/Book_Crawler/actions/workflows/part4.yml/badge.svg?branch=main)](https://github.com/Naavamp/Book_Crawler/actions/workflows/part4.yml) [![part 5 database](https://github.com/Naavamp/Book_Crawler/actions/workflows/part5.yml/badge.svg?branch=main)](https://github.com/Naavamp/Book_Crawler/actions/workflows/part5.yml) [![part 6 results](https://github.com/Naavamp/Book_Crawler/actions/workflows/part6.yml/badge.svg?branch=main)](https://github.com/Naavamp/Book_Crawler/actions/workflows/part6.yml)
 
+> **Final project:** start with [docs/FINAL_PROJECT.md](docs/FINAL_PROJECT.md) and [docs/CONTRACTS.md](docs/CONTRACTS.md).
+
 One Python crawler for books.toscrape.com, written by six people. Each person owns one part (one file). The crawler visits every page of the site with four worker threads, stores every book and its category in a database, saves the totals to a file, and checks them: **1,000 books and 50 categories**.
 
 ## Setup
