@@ -32,7 +32,7 @@ The tables and signatures below are the contract between the parts. Write the bo
 ```python
 class CrawlSettings:
     """Read-only settings. Every call gives back the same object (a Singleton, made in __new__).
-    Fields: start = "https://books.toscrape.com/index.html", workers = 4,
+    Fields: start = "http://books.toscrape.com/index.html", workers = 4,
     delay = 0.2, max_pages = 2000, db_file = os.getenv("DATABASE_URL")"""
 
 

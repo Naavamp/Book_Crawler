@@ -45,18 +45,30 @@ class HttpFetcher:
            at all, give back (0, None) instead of crashing.
         """
         time.sleep(CrawlSettings().delay)
-        try:
-            page = requests.get(url, timeout=10)
-        except requests.RequestException:
-            print("Unable to get page")
-            return 0, None
-        status = page.status_code
-        if status == 200:
-            page.encoding ="utf-8"
-            html = page.text
-        else:
-            html = None
-        return status, html
+        urls = [url]
+        parsed_url = urlparse(url)
+        if parsed_url.scheme == "http":
+            urls.append(parsed_url._replace(scheme="https").geturl())
+        elif parsed_url.scheme == "https":
+            urls.append(parsed_url._replace(scheme="http").geturl())
+
+        last_status = 0
+        last_error = None
+        for candidate in urls:
+            try:
+                page = requests.get(candidate, timeout=10)
+            except requests.RequestException as error:
+                last_error = error
+                continue
+
+            last_status = page.status_code
+            if last_status == 200:
+                page.encoding = "utf-8"
+                return last_status, page.text
+
+        if last_error is not None and last_status == 0:
+            print(f"Unable to get page: {last_error}")
+        return last_status, None
 
 
 class FileFetcher:
