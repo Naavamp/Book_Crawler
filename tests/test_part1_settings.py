@@ -11,7 +11,7 @@ class TestCrawlSettings(unittest.TestCase):
 
     def test_values(self):
         s = CrawlSettings()
-        self.assertEqual(s.start, "https://books.toscrape.com/index.html")
+        self.assertEqual(s.start, "http://books.toscrape.com/index.html")
         self.assertEqual(s.workers, 4)
         self.assertEqual(s.delay, 0.2)
         self.assertEqual(s.max_pages, 2000)

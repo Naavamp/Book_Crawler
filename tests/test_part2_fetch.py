@@ -63,6 +63,24 @@ class TestHttpFetcher(unittest.TestCase):
              mock.patch("fetch.requests.get", return_value=FakeResponse(404)):
             self.assertEqual(HttpFetcher().fetch("https://books.toscrape.com/nope.html"), (404, None))
 
+    def test_retries_https_when_http_fails(self):
+        response = FakeResponse(200)
+        with mock.patch("fetch.time.sleep"), \
+             mock.patch("fetch.requests.get", side_effect=[requests.ConnectionError("no answer"), response]) as get:
+            self.assertEqual(HttpFetcher().fetch("http://books.toscrape.com/index.html"), (200, "<p>£51.77</p>"))
+        self.assertEqual(
+            [call.args[0] for call in get.call_args_list],
+            ["http://books.toscrape.com/index.html", "https://books.toscrape.com/index.html"],
+        )
+
+    def test_retries_https_when_http_returns_error_status(self):
+        with mock.patch("fetch.time.sleep"), \
+             mock.patch("fetch.requests.get", side_effect=[FakeResponse(503), FakeResponse(200)]) as get:
+            status, html = HttpFetcher().fetch("http://books.toscrape.com/index.html")
+        self.assertEqual(status, 200)
+        self.assertIn("£51.77", html)
+        self.assertEqual(get.call_count, 2)
+
     def test_no_answer_at_all(self):
         with mock.patch("fetch.time.sleep"), \
              mock.patch("fetch.requests.get", side_effect=requests.ConnectionError("no answer")):

@@ -7,7 +7,7 @@ from unittest import mock
 
 import crawler
 
-SITE = "https://books.toscrape.com/"
+SITE = "http://books.toscrape.com/"
 START = SITE + "index.html"
 POETRY = SITE + "catalogue/category/books/poetry_23/index.html"
 BOOK1 = SITE + "catalogue/book-one_1/index.html"
