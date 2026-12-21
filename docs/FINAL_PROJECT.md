@@ -69,6 +69,11 @@ Crawl only these sites, one site per crawl, and never follow links to another si
 
 - books.toscrape.com and quotes.toscrape.com
 - web-scraping.dev and scrapeme.live (their product pages carry schema.org data as JSON-LD)
+- en.wikipedia.org, article pages only (each carries a schema.org `Article` as JSON-LD). Read these warnings first:
+  - It is a real site that real people use, not a practice sandbox. Keep the page limit at 300 or lower and never run more than one crawl at a time.
+  - Follow only `/wiki/` article links. Skip pages whose names start with `Special:`, `Talk:`, `User:`, `File:` or `Wikipedia:`, and the edit and history pages.
+  - Wikipedia blocks programs that send no clear user agent. Send one that names the class project and says what it is for.
+  - The articles are written by anyone and are not filtered for the class. Keep the title blocklist on.
 - webscraper.io/test-sites (the static pages)
 - realpython.github.io/fake-jobs
 - any other site the instructor approves first
