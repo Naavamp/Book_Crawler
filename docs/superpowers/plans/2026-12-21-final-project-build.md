@@ -4,9 +4,9 @@
 
 **Goal:** The order of work for Teams A, B and C, from the class crawler to the class search engine. Teams use it to plan their milestones; the instructor uses it to check progress.
 
-**Architecture:** Three teams build against one contract (`docs/CONTRACTS.md`). Team A owns the crawler, `GeneralDB` and the Flask screens; Team B owns `make_extractor` and products; Team C owns the index and `search`. Every task is test-first and lands in its own pull request.
+**Architecture:** Three teams build against one contract (`docs/CONTRACTS.md`). Team A owns the crawler, `GeneralDB` and the Flask screens; Team B owns `make_extractor` and products; Team C owns the full-text index, `search` and `suggest`. Every task is test-first and lands in its own pull request.
 
-**Tech Stack:** Python 3, PostgreSQL, unittest, Flask.
+**Tech Stack:** Python 3, PostgreSQL on Neon (full-text search), unittest, Flask.
 
 **Spec:** `docs/FINAL_PROJECT.md`, `docs/CONTRACTS.md`.
 
@@ -20,7 +20,7 @@
 ## Review Focus
 
 1. One page that times out or returns 500 stops the whole crawl. Task A1 tests it.
-2. A link found on five pages is saved once, so Team C's link counts are wrong. Task A1 tests it.
+2. A link found on five pages is saved once, so `top_linked` counts are wrong. Task A1 tests it.
 3. Starting the program twice wipes the database. Task A2 tests it.
 4. A price like "£51.77" or "Out of stock" text breaks `read_product`. Task B2 tests it.
 5. A search for a word on no page, or an empty query, crashes. Task C2 tests it.
@@ -57,13 +57,15 @@
 - [ ] **Step 1:** Write `test_second_connect_keeps_pages` (save a page, construct `GeneralDB` again, assert `count("pages") == 1`). Needs PostgreSQL; skip if none.
 - [ ] **Step 2:** Delete the `DROP TABLE` line; use `CREATE TABLE IF NOT EXISTS`, including the `products` table.
 - [ ] **Step 3:** Run on a machine with PostgreSQL; expected PASS. Commit.
+- [ ] **Step 4:** Make `pages.url` unique so `save_page` updates a page crawled again, and make the url and title columns `TEXT`. Test both; commit.
+- [ ] **Step 5:** Remove menus, sidebars and the site name from titles and text before saving. Test with a saved page; commit.
 
 ### Task A4: Screens and the whole-program test (Milestone 2–3)
 
 **Files:** Create `app.py`, `tests/test_whole.py`.
 
 - [ ] **Step 1:** `tests/test_whole.py`: crawl `tests/pages`, run `search(db, "<word on a test page>")`, assert that page is first.
-- [ ] **Step 2:** Flask Search screen (calls `search()`, shows title, link, preview in order) and Products screen (calls `find_products`).
+- [ ] **Step 2:** Flask Search screen (calls `search()`, shows title, link, preview in order, and titles from `suggest()` while typing) and Products screen (calls `find_products`).
 - [ ] **Step 3:** Run the full suite; commit.
 
 ## Team B
@@ -90,20 +92,27 @@
 
 ### Task C1: Test searches and the index
 
-**Files:** Create `search.py`, `tests/test_search.py`.
+**Files:** Modify `search.py`, `general_database.py` (`build_search_index`). Create `tests/test_search.py`.
 
 - [ ] **Step 1:** Write the five test searches with the expected first page (required before building).
-- [ ] **Step 2:** Tokenise (lower case, no punctuation; stop-word and plural choice in DECISIONS.md); store word → {url: count} in a db table.
-- [ ] **Step 3:** Commit.
+- [ ] **Step 2:** Agree the new `GeneralDB` methods with Team A (contract change).
+- [ ] **Step 3:** `build_index(db)` calls `db.build_search_index()`: add a `tsvector` column on `pages` (title weight A, text weight B) and a GIN index, only if missing. Test that running it twice works. Needs PostgreSQL.
+- [ ] **Step 4:** Commit.
 
 ### Task C2: search(db, query, limit=10)
 
 **Produces:** a list of dicts `url, title, score, preview`, best first.
 
-- [ ] **Step 1:** Tests: multi-word search returns only pages with all words (set intersection); empty query and unknown word return `[]`; `limit` is obeyed.
-- [ ] **Step 2:** Score by count plus one explained improvement; top results with `heapq.nlargest`; preview around the first match.
-- [ ] **Step 3:** Run the five test searches; commit.
+- [ ] **Step 1:** Tests: a multi-word search returns only pages with all words; an empty query and an unknown word return `[]`; `limit` is obeyed.
+- [ ] **Step 2:** `db.search_pages(query, limit)` uses `websearch_to_tsquery`, `ts_rank` and `ts_headline`; `search` turns the rows into dicts, and treats no rows (`None`) as `[]`.
+- [ ] **Step 3:** Run the five test searches and `tests/test_contract.py`; commit.
+
+### Task C3: suggest(db, prefix, limit=10)
+
+- [ ] **Step 1:** Tests: titles that start with the prefix come back, whatever the case; an empty prefix returns `[]`.
+- [ ] **Step 2:** Add the stub to `search.py`, the method to `GeneralDB` and the check to `tests/test_contract.py`, in the same pull request as the CONTRACTS.md change.
+- [ ] **Step 3:** Run the tests; commit.
 
 ## Order across teams
 
-Milestone 1: A1, A2, A3; B and C pass `test_contract.py` on stubs. Milestone 2: B1, C1, A4 step 1. Milestone 3: B2, C2, A4 steps 2–3.
+Milestone 1: A1, A2, A3; B and C pass `test_contract.py` on stubs. Milestone 2: B1, C1, A4 step 1. Milestone 3: B2, C2, C3, A4 steps 2–3.
