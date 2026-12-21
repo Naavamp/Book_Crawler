@@ -2,6 +2,8 @@
 
 [![part 1 settings](https://github.com/Naavamp/Book_Crawler/actions/workflows/part1.yml/badge.svg?branch=main)](https://github.com/Naavamp/Book_Crawler/actions/workflows/part1.yml) [![part 2 fetch](https://github.com/Naavamp/Book_Crawler/actions/workflows/part2.yml/badge.svg?branch=main)](https://github.com/Naavamp/Book_Crawler/actions/workflows/part2.yml) [![part 3 parsers](https://github.com/Naavamp/Book_Crawler/actions/workflows/part3.yml/badge.svg?branch=main)](https://github.com/Naavamp/Book_Crawler/actions/workflows/part3.yml) [![part 4 crawler](https://github.com/Naavamp/Book_Crawler/actions/workflows/part4.yml/badge.svg?branch=main)](https://github.com/Naavamp/Book_Crawler/actions/workflows/part4.yml) [![part 5 database](https://github.com/Naavamp/Book_Crawler/actions/workflows/part5.yml/badge.svg?branch=main)](https://github.com/Naavamp/Book_Crawler/actions/workflows/part5.yml) [![part 6 results](https://github.com/Naavamp/Book_Crawler/actions/workflows/part6.yml/badge.svg?branch=main)](https://github.com/Naavamp/Book_Crawler/actions/workflows/part6.yml)
 
+> **Final project:** start with [docs/FINAL_PROJECT.md](docs/FINAL_PROJECT.md) and [docs/CONTRACTS.md](docs/CONTRACTS.md).
+
 One Python crawler for books.toscrape.com, written by six people. Each person owns one part (one file). The crawler visits every page of the site with four worker threads, stores every book and its category in a database, saves the totals to a file, and checks them: **1,000 books and 50 categories**.
 
 ## Setup
@@ -12,7 +14,9 @@ pip install -r requirements.txt
 
 ## The rule: keep the contract
 
-The tables and signatures below are the contract between the parts. Write the bodies however you like, but **do not change a function's name, its arguments or what it returns** without telling the owner of every part that uses it. Each part can pass its own test and the program still fail if one part changes its contract.
+The final-project contract is in [docs/CONTRACTS.md](docs/CONTRACTS.md). Write the bodies however you like, but **do not change a function's name, its arguments or what it returns** without telling every team that uses it, and update CONTRACTS.md in the same pull request.
+
+The six parts below describe the class crawler built in the earlier parts. The final project starts from it; for the final project, CONTRACTS.md wins where the two differ.
 
 ## The six parts
 
@@ -223,6 +227,19 @@ Mac/Linux:   export TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:
 ```
 
 You don't need Postgres on your own computer: GitHub runs it for you (below).
+
+**Database username and password.** Never put them in the code or in a commit. Each person keeps them
+in a `.env` file in the repo folder, which git ignores and `load_dotenv()` reads when you run the code:
+
+```
+Mac/Linux:   cp .env.example .env
+PowerShell:  Copy-Item .env.example .env
+```
+
+Then fill in `.env` with the real username and password (ask the team for them). `DATABASE_URL` is the
+real database the crawler writes to; `TEST_DATABASE_URL` is an empty one the part 5 tests may wipe.
+On GitHub the same values come from the repository's Actions secrets `DB_USER`, `DB_PASSWORD` and
+`DATABASE_URL` (Settings, Secrets and variables, Actions).
 
 **On GitHub.** A part's tests run on GitHub Actions only when that part's own files change (its `.py` file
 or its test file), with a practice Postgres database for part 5. So a pull request that changes only

@@ -9,6 +9,7 @@ import results
 from parsers import find_links, read_page
 from settings import CrawlSettings, make_fetcher
 import crawl_log
+from blocklist import is_blocked
 
 _worker_context = threading.local()
 
@@ -54,7 +55,7 @@ def crawl(db, counts):
     frontier = deque([base_url])
     pending = set()
     seen = {base_url}
-    parent_of = {base_url: None}  # for the crawl log: the page each url was first found on
+    parent_of = {base_url: None}   # for the crawl log: the page each url was first found on
     crawl_log.reset(workers=max_num_threads)
     crawl_log.log_start(base_url, max_num_threads, CrawlSettings().max_pages, CrawlSettings().delay)
     worker_numbers = queue.Queue()
@@ -70,8 +71,8 @@ def crawl(db, counts):
             done, pending = wait(pending, return_when=FIRST_COMPLETED)
             for future in done:
                 result = future.result()
-                saved = {"page": 1}  # for the crawl log: rows saved for this page
-                new_links = 0  # for the crawl log: links added to the frontier
+                saved = {"page": 1}   # for the crawl log: rows saved for this page
+                new_links = 0         # for the crawl log: links added to the frontier
                 db.save_page(result["url"], result["status"], result["title"], result["text"])
                 if result["status"] == 200:
                     counts["pages"] += 1
@@ -87,6 +88,9 @@ def crawl(db, counts):
                             crawl_log.log_external(link, result["url"])
                         if link not in seen:
                             seen.add(link)
+                            if is_blocked(link):  # title not appropriate: never fetch it
+                                counts["blocked"] = counts.get("blocked", 0) + 1
+                                continue
                             parent_of[link] = result["url"]
                             if urlparse(link).netloc == urlparse(base_url).netloc:  # link is not external
                                 frontier.append(link)

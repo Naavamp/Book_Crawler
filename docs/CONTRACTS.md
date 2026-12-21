@@ -1,0 +1,100 @@
+# Contracts
+
+A contract is a function, or a table, that one team writes and another team uses. It says the function's name, what it takes and what it gives back. Each team can write the inside of its functions however it likes. The outside, which is what this page lists, only changes in the way described below.
+
+The crawler was a lesson in why: every part passed its own tests, and the program still did not run, because the parts did not agree on how they talk to each other.
+
+## The contract
+
+Every function below already exists as a **stub**: it returns made-up data in the right shape. Build against the stubs, then replace your own team's stubs with real code. Never change another team's stub; ask them in an issue.
+
+### Functions
+
+| Function | File | Owner | Takes | Gives back |
+| --- | --- | --- | --- | --- |
+| `crawl(db, counts)` | `crawler.py` | A | the database, a dict of counts | the counts dict |
+| `top_linked(db, n)` | `link_map.py` | A | the database, how many | list of `(url, link_count)`, most linked first |
+| `make_extractor(html, url)` | `products.py` | B | a page's html and url | an object with `.kind` and `.extract()`: `.kind` is `"product"`, `"text"`, or the name of the other page type (`"job"`, `"quote"` or `"article"`) |
+| `read_product(html, url)` | `products.py` | B | a page's html and url | a product dict, or `None` if it is not a product page |
+| `find_products(db, low, high)` | `products.py` | B | the database, lowest and highest price | list of product dicts, cheapest first |
+| `build_index(db)` | `search.py` | C | the database | `None`; the index is saved |
+| `search(db, query, limit=10)` | `search.py` | C | the database, the words typed, how many | list of result dicts, best first |
+
+### The shapes
+
+A **product dict**:
+
+```python
+{"url": "https://...", "name": "A Light in the Attic", "price": 51.77,
+ "in_stock": True, "category": "Poetry"}
+```
+
+What `.extract()` gives back for each `.kind`:
+
+| `.kind` | `.extract()` gives back |
+| --- | --- |
+| `"product"` | a product dict (below) |
+| `"text"` | `{"title": ..., "text": ...}` |
+| `"job"` | `{"url", "title", "company", "location", "date_posted"}` |
+| `"quote"` | `{"url", "text", "author", "tags"}` (tags is a list of strings) |
+| `"article"` | `{"url", "headline", "author", "date_published"}` |
+
+Team B builds at least one of `"job"`, `"quote"` or `"article"`, and more if it picks "More page types". Every value is a string unless the table says otherwise.
+
+A **result dict**:
+
+```python
+{"url": "https://...", "title": "A Light in the Attic",
+ "score": 3.2, "preview": "...a short piece of text around the match..."}
+```
+
+### The database
+
+The database class is `GeneralDB` in `general_database.py`.
+
+> **Not built yet.** `GeneralDB` has every method below except `save_product`, which Team B adds (with the `products` table). Until then `tests/test_contract.py` marks it as an expected failure.
+
+These methods are part of the contract:
+
+| Method | Owner | What it does |
+| --- | --- | --- |
+| `GeneralDB(address)` | A | connects, and creates any table that is missing. It never drops a table or deletes rows. |
+| `save_page(url, status, title, text)` | A | saves one row in `pages` |
+| `save_title(title)` | A | saves a page title (`crawler.py` calls it for each page that has one) |
+| `save_text(text)` | A | saves a page's text (`crawler.py` calls it for each page that has text) |
+| `save_link(from_url, to_url)` | A | saves one row in `links`, every time a link is found |
+| `save_product(product)` | B | saves one product dict in `products`, once per product |
+| `commit()` | A | saves the changes |
+
+| Table | Columns |
+| --- | --- |
+| `pages` | url, status, title, text |
+| `links` | from_url, to_url |
+| `products` | url, name, price, in_stock, category |
+
+Team C decides how to store its own index, and lists its tables here once it decides.
+
+`tests/test_contract.py` checks every function and `GeneralDB` method in this file: that it exists, takes the agreed arguments (extra optional arguments after them are allowed), and gives back the agreed shape. It checks names, arguments and shapes only, not that the answers are right; each team's own tests do that. It must pass before any pull request is merged. Until `GeneralDB` is built, its check is marked as an expected failure; Team A removes that mark when it builds `GeneralDB`.
+
+## How teams talk to each other
+
+All of it is written down in GitHub, so anyone can see what was asked and what was agreed. If it was only said in class or in a chat, it was not agreed.
+
+**Asking another team for something** (a new function, a bug, a question): open an issue with the **Request to another team** template, and label it with the team you are asking (`team-a`, `team-b`, `team-c`). The team that owns it answers in the issue.
+
+**Changing the contract** (a new function, a new argument, a different return value):
+
+1. Open an issue with the **Contract change** template. Say what changes, why, and which teams use it.
+2. Every team that uses that function answers in the issue: OK, or what they need instead.
+3. Once they agree, open one pull request that changes all of these together: this file, the stub or the real function, and `tests/test_contract.py`. Link the issue in it.
+4. Someone from every affected team approves the pull request, and ticks their team's box in the pull request template. Then it is merged. GitHub does not check this for you (see below); the class rule is that nobody merges a contract change until every affected team's box is ticked.
+
+**Everything else** (your own team's code, your extras): an ordinary pull request, reviewed by someone from another team.
+
+**At the start of each class**, each team says in one or two sentences what it merged and whether it needs anything from another team. Anything new goes into an issue.
+
+## Setup the instructor does once
+
+- Create the labels `team-a`, `team-b`, `team-c` and `contract`.
+- Fill in `.github/CODEOWNERS` with each team's GitHub usernames.
+- In the repository's branch protection for `main`, turn on "Require a pull request before merging" and "Require review from Code Owners". GitHub then needs **one** approval from **any one** of the code owners listed for a changed file, not one from each team. So it stops a change that no owner has seen, but it does not make every team approve. The per-team approval is the class rule in step 4 above, recorded in the pull request template's team checkboxes.
