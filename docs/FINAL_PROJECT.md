@@ -222,20 +222,20 @@ Then your team does the steps in its own "In the demo" section.
 
 AI may be used for: debugging, test creation, research, learning about different functions, algorithm instruction, UI.
 
-### Team Splits
+## Team Splits
 
-# Team A:
+#### Team A:
 
-Ariella Duskis
-Joelle Bensadon
+- Ariella Duskis
+- Joelle Bensadon
 
-# Team B:
+#### Team B:
 
-Efrat Kreslavskiy
-Naava Green
+- Efrat Kreslavskiy
+- Naava Green
 
-# Team C:
+#### Team C:
 
-Shulamit Khayyat
-Chani Lichtman
+- Shulamit Khayyat
+- Chani Lichtman
 
