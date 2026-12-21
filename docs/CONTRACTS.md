@@ -6,7 +6,7 @@ The crawler was a lesson in why: every part passed its own tests, and the progra
 
 ## The contract
 
-Every function below already exists as a **stub**: it returns made-up data in the right shape. Build against the stubs, then replace your own team's stubs with real code. Never change another team's stub; ask them in an issue.
+Every function below except `suggest` already exists as a **stub**: it returns made-up data in the right shape. Build against the stubs, then replace your own team's stubs with real code. Never change another team's stub; ask them in an issue.
 
 ### Functions
 
@@ -19,6 +19,7 @@ Every function below already exists as a **stub**: it returns made-up data in th
 | `find_products(db, low, high)` | `products.py` | B | the database, lowest and highest price | list of product dicts, cheapest first |
 | `build_index(db)` | `search.py` | C | the database | `None`; the index is saved |
 | `search(db, query, limit=10)` | `search.py` | C | the database, the words typed, how many | list of result dicts, best first |
+| `suggest(db, prefix, limit=10)` | `search.py` | C | the database, the letters typed, how many | list of page titles (strings) that start with `prefix` |
 
 ### The shapes
 
@@ -48,31 +49,36 @@ A **result dict**:
  "score": 3.2, "preview": "...a short piece of text around the match..."}
 ```
 
+`preview` comes from Postgres `ts_headline`, which puts `<b>` tags around the matched words.
+
 ### The database
 
 The database class is `GeneralDB` in `general_database.py`.
 
-> **Not built yet.** `GeneralDB` has every method below except `save_product`, which Team B adds (with the `products` table). Until then `tests/test_contract.py` marks it as an expected failure.
+> **Not built yet.** `GeneralDB` does not have `save_product` (Team B adds it, with the `products` table) or the three search methods (`build_search_index`, `search_pages`, `suggest_titles`) yet. `suggest` has no stub, and `tests/test_contract.py` does not check it or the search methods yet; Team C adds both. Until `save_product` exists, the test marks the database check as an expected failure.
 
 These methods are part of the contract:
 
 | Method | Owner | What it does |
 | --- | --- | --- |
 | `GeneralDB(address)` | A | connects, and creates any table that is missing. It never drops a table or deletes rows. |
-| `save_page(url, status, title, text)` | A | saves one row in `pages` |
+| `save_page(url, status, title, text)` | A | saves one row in `pages`, or updates the row if the url is already saved |
 | `save_title(title)` | A | saves a page title (`crawler.py` calls it for each page that has one) |
 | `save_text(text)` | A | saves a page's text (`crawler.py` calls it for each page that has text) |
 | `save_link(from_url, to_url)` | A | saves one row in `links`, every time a link is found |
 | `save_product(product)` | B | saves one product dict in `products`, once per product |
 | `commit()` | A | saves the changes |
+| `build_search_index()` | C writes, A reviews | adds the `tsvector` column and GIN index if missing, and saves |
+| `search_pages(query, limit)` | C writes, A reviews | list of `(url, title, score, preview)`, best first |
+| `suggest_titles(prefix, limit)` | C writes, A reviews | list of page titles |
 
 | Table | Columns |
 | --- | --- |
-| `pages` | url, status, title, text |
+| `pages` | url (unique, `TEXT`), status, title (`TEXT`), text |
 | `links` | from_url, to_url |
 | `products` | url, name, price, in_stock, category |
 
-Team C decides how to store its own index, and lists its tables here once it decides.
+Team C stores its index in Postgres: a `tsvector` column on `pages`, made from `title` and `text`, with a GIN index on it. No new table.
 
 `tests/test_contract.py` checks every function and `GeneralDB` method in this file: that it exists, takes the agreed arguments (extra optional arguments after them are allowed), and gives back the agreed shape. It checks names, arguments and shapes only, not that the answers are right; each team's own tests do that. It must pass before any pull request is merged. Until `GeneralDB` is built, its check is marked as an expected failure; Team A removes that mark when it builds `GeneralDB`.
 

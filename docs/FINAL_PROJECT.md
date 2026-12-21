@@ -10,13 +10,13 @@ The work is split into three parts. Each team of two owns one part.
 | --- | --- | --- | --- |
 | A | Crawler, link map and the screens | queue, set, graph | `crawler.py`, `link_map.py`, the screens |
 | B | Page types and products | factory, sorted list | `products.py` |
-| C | Index, search and ranking | hash map, heap | `search.py` |
+| C | Index, search and ranking | inverted index (Postgres full-text search) | `search.py` |
 
 This is how a search gets answered once all three parts are done:
 
 1. Team A's crawler visits the site and saves every page and link.
 2. Team B's extractors work out what kind of page each one is (a product, a job posting, a quote or a plain page) and save its details.
-3. Team C's index records which words are on which pages.
+3. Team C's full-text index records which words are on which pages.
 4. Someone types words into Team A's search screen.
 5. The screen calls Team C's search, which returns the best pages in order.
 
@@ -84,14 +84,17 @@ Team A makes the class crawler work on any approved site, saves the full link ma
 - The crawler works on any approved site named in the settings, and stays on that site.
 - It follows `robots.txt`, waits between requests, sends the class user agent, and stops at the page limit.
 - One bad page never stops the crawl. A very long title, an odd character or a page that does not answer is logged, and the crawl goes on.
-- Every link is saved each time it is found, not only the first time. Team C may use these counts for ranking.
+- Every link is saved each time it is found, not only the first time. `top_linked` counts them.
+- Saved pages are kept between runs. Crawling a page again updates its row, so each url is in `pages` once.
+- Menus, sidebars and the site name are removed from a page's title and text before they are saved.
+- Urls and titles are saved as `TEXT`, with no 255-character limit.
 - `top_linked(db, n)` returns the pages most linked to, using the links as a graph.
 
 ### The screens
 
 Build a small Python web app (Flask) that runs on your computer. You may build the screens with AI. Start from the UI files already in the repository.
 
-- **Search:** a box that calls `search()` and shows each result's title, link and preview, in the order `search()` returns them.
+- **Search:** a box that calls `search()` and shows each result's title, link and preview, in the order `search()` returns them. As the user types, it shows the page titles `suggest()` returns. (Autocomplete is proposed by Team C)
 - **Products:** a price range that calls `find_products()` and shows the products it returns.
 
 The screens only call the contract functions. No searching, ranking or extracting inside the screen code, no made-up data, and no features that the other parts do not provide.
@@ -163,29 +166,24 @@ The repository has an earlier `read_book` in `book_parser.py` that works on book
 
 ## Team C: index, search and ranking
 
-Team C builds the index of which words are on which pages, and the search that returns the best pages in order.
+Team C builds search on Postgres full-text search: an index of which words are on which pages, and the search that returns the best pages in order.
 
 ### Must do
 
-- **Test searches first.** Before building, write five searches on the shared test pages and the page you expect first for each. Keep them in the tests, and run them after every change to the ranking.
-- **Words:** split each page's text into words, lower case, without punctuation. Decide what to do with very common words like "the" and with forms like "book" and "books", and write the choice in `docs/DECISIONS.md`.
-- **The index:** a dictionary (db table) from each word to the pages it is on and how many times. Store it so a search does not read every page again.
-- **Searching:** a search for one word, and a search for several words that returns pages containing all of them, using set intersection.
-- **Ranking:** start with how many times the words appear. Then add at least one improvement you can explain, such as rare words counting more (research TF-IDF), matches in the title counting more, or pages with more links to them counting more, using Team A's link counts.
-- **Top results:** use a heap to get the best results, instead of sorting every page that matched.
-- **Preview:** each result shows a short piece of text around the first match.
-
-### Pick at least one
-
-- **Exact phrases:** save where each word appears, so a phrase in quotes only matches those words side by side.
-- **Any of the words:** an OR search, next to the AND search.
-- **Autocomplete:** suggest words as you type, using a trie.
-- **"Did you mean?":** for a word that is not in the index, suggest the closest word that is.
+- **Test searches first.** Before building, write five searches on books.toscrape.com pages and the page you expect first for each. Keep them in the tests, and run them after every change to the ranking.
+- **Words:** use Postgres's `english` text search, which drops very common words like "the" and treats "book" and "books" as the same word.
+- **The index:** a `tsvector` column on `pages`, made from the title and text, with a GIN index on it. A search does not read every page again.
+- **Searching:** a search for one word or several. A result contains all the words.
+- **Ranking:** `ts_rank`, with words in the title weighted higher than words in the text.
+- **Top results:** at most 10 by default.
+- **Preview:** `ts_headline` gives a short piece of text around the match.
+- **Autocomplete:** suggest page titles as the user types.
+- **One site:** a search covers the pages of one site.
 
 ### In the demo
 
-- For a search you have not seen before, say which page will come first and work out its score by hand. Then run it.
-- Explain why one result beat another, and show how each version of the ranking did on your five test searches.
+- For a search you have not seen before, run it and explain why the first result beat the second.
+- Explain what the `tsvector` column and the GIN index hold, and what the title weighting changes.
 
 ## Milestones, demo and grading
 
