@@ -21,5 +21,6 @@ on:
 jobs:
   test:
     uses: ./.github/workflows/_part.yml
+    secrets: inherit
     with:
       test: test_part6_results

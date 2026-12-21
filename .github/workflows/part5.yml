@@ -4,14 +4,14 @@ name: part 5 database
 on:
   push:
     paths:
-      - "../../book_database.py"
+      - "book_database.py"
       - "tests/test_part5_database.py"
       - ".github/workflows/part5.yml"
       - ".github/workflows/_part.yml"
       - "requirements.txt"
   pull_request:
     paths:
-      - "../../book_database.py"
+      - "book_database.py"
       - "tests/test_part5_database.py"
       - ".github/workflows/part5.yml"
       - ".github/workflows/_part.yml"
@@ -21,5 +21,6 @@ on:
 jobs:
   test:
     uses: ./.github/workflows/_part.yml
+    secrets: inherit
     with:
       test: test_part5_database
