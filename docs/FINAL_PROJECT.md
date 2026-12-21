@@ -150,6 +150,7 @@ Other sites put it in html attributes instead, such as `itemtype="https://schema
 - `make_extractor(html, url)` is a factory. It looks at a page and returns the extractor for its type: a product extractor, an extractor for at least one other type (job postings, quotes or articles), and a text extractor (title and text) for any other page. A new page type is added by writing a new class, not by changing the crawler.
 - Tell each type apart by checking for schema.org data first, then by the page itself when there is none. Write down in your decisions file how you tell each type.
 - `read_product(html, url)` returns name, price, in stock and category. The price is a number, and in stock is `True` or `False`.
+  - Not every page gives one price. In `tests/pages`, `product_scrapeme.html` has `"price": "63.00"` inside `offers`, but `product_web_scraping_dev.html` has an `AggregateOffer` with a `lowPrice` and a `highPrice` and no `price` at all. Handle both, and write down in your decisions file which number you save when a page gives a range.
 - Products are saved in the `products` table. A product found at two addresses on the same site is saved once.
 - `find_products(db, low, high)` keeps the products in a list sorted by price and uses binary search to find the range.
 - It works on at least two approved shop sites, such as books.toscrape.com and web-scraping.dev.
