@@ -1,0 +1,14 @@
+# Each line: a file, then the GitHub usernames who own it.
+# Replace each @team-x-name with a real username, then turn on
+# "Require review from Code Owners" for main.
+# GitHub needs ONE approval from ANY of a file's owners, not one per team.
+# For the contract files, each affected team still approves: that is a class
+# rule, checked with the team boxes in the pull request template, not by GitHub.
+docs/CONTRACTS.md      @team-a-name-1 @team-a-name-2 @team-b-name-1 @team-b-name-2 @team-c-name-1 @team-c-name-2
+tests/test_contract.py @team-a-name-1 @team-a-name-2 @team-b-name-1 @team-b-name-2 @team-c-name-1 @team-c-name-2
+
+# Each team's own files
+crawler.py   @team-a-name-1 @team-a-name-2
+link_map.py  @team-a-name-1 @team-a-name-2
+products.py  @team-b-name-1 @team-b-name-2
+search.py    @team-c-name-1 @team-c-name-2
