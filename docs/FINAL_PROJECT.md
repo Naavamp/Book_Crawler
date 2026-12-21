@@ -69,6 +69,7 @@ The folder `tests/pages` holds about ten saved pages: product pages, plain pages
 Crawl only these sites, one site per crawl, and never follow links to another site:
 
 - books.toscrape.com and quotes.toscrape.com
+- sandbox.oxylabs.io/products
 - webscraper.io/test-sites (the static pages)
 - realpython.github.io/fake-jobs
 - any other site the instructor approves first
