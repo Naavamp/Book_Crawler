@@ -52,7 +52,7 @@ A **result dict**:
 
 The database class is `GeneralDB` in `general_database.py`.
 
-> **Not built yet.** Today `GeneralDB` has only `count()` and `commit()`: it has no constructor, none of the save methods below, and no `products` table. This section is the target Team A (and Team B, for `save_product`) builds to, not a description of what exists now. `crawler.py` already calls `save_page`, `save_title`, `save_text` and `save_link`, so the crawler cannot save anything until they exist.
+> **Not built yet.** `GeneralDB` has every method below except `save_product`, which Team B adds (with the `products` table). Until then `tests/test_contract.py` marks it as an expected failure.
 
 These methods are part of the contract:
 

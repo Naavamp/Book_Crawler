@@ -14,7 +14,9 @@ pip install -r requirements.txt
 
 ## The rule: keep the contract
 
-The tables and signatures below are the contract between the parts. Write the bodies however you like, but **do not change a function's name, its arguments or what it returns** without telling the owner of every part that uses it. Each part can pass its own test and the program still fail if one part changes its contract.
+The final-project contract is in [docs/CONTRACTS.md](docs/CONTRACTS.md). Write the bodies however you like, but **do not change a function's name, its arguments or what it returns** without telling every team that uses it, and update CONTRACTS.md in the same pull request.
+
+The six parts below describe the class crawler built in the earlier parts. The final project starts from it; for the final project, CONTRACTS.md wins where the two differ.
 
 ## The six parts
 
