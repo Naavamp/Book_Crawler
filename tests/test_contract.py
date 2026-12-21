@@ -19,6 +19,14 @@ import search
 PRODUCT_KEYS = {"url": str, "name": str, "price": (int, float), "in_stock": bool, "category": str}
 RESULT_KEYS = {"url": str, "title": str, "score": (int, float), "preview": str}
 PRODUCT_PAGE = "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html"
+QUOTE_PAGE = "https://quotes.toscrape.com/page/1/"
+KINDS = ("product", "text", "job", "quote", "article")
+KIND_KEYS = {
+    "text": {"title": str, "text": str},
+    "job": {"url": str, "title": str, "company": str, "location": str, "date_posted": str},
+    "quote": {"url": str, "text": str, "author": str, "tags": list},
+    "article": {"url": str, "headline": str, "author": str, "date_published": str},
+}
 OTHER_PAGE = "https://books.toscrape.com/catalogue/category/books/poetry_23/index.html"
 
 
@@ -99,9 +107,12 @@ class TestShapes(unittest.TestCase):
             self.assertIsInstance(count, int)
 
     def test_make_extractor(self):
-        extractor = products.make_extractor("<html></html>", PRODUCT_PAGE)
-        self.assertIn(extractor.kind, ("product", "text"))
-        self.assertTrue(callable(extractor.extract))
+        for url in (PRODUCT_PAGE, QUOTE_PAGE, OTHER_PAGE):
+            extractor = products.make_extractor("<html></html>", url)
+            self.assertIn(extractor.kind, KINDS)
+            self.assertTrue(callable(extractor.extract))
+            if extractor.kind in KIND_KEYS:
+                self.check_keys(extractor.extract(), KIND_KEYS[extractor.kind])
 
     def test_read_product(self):
         result = products.read_product("<html></html>", PRODUCT_PAGE)

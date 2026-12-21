@@ -14,7 +14,7 @@ Every function below already exists as a **stub**: it returns made-up data in th
 | --- | --- | --- | --- | --- |
 | `crawl(db, counts)` | `crawler.py` | A | the database, a dict of counts | the counts dict |
 | `top_linked(db, n)` | `link_map.py` | A | the database, how many | list of `(url, link_count)`, most linked first |
-| `make_extractor(html, url)` | `products.py` | B | a page's html and url | an object with `.kind` (`"product"` or `"text"`) and `.extract()` |
+| `make_extractor(html, url)` | `products.py` | B | a page's html and url | an object with `.kind` and `.extract()`: `.kind` is `"product"`, `"text"`, or the name of the other page type (`"job"`, `"quote"` or `"article"`) |
 | `read_product(html, url)` | `products.py` | B | a page's html and url | a product dict, or `None` if it is not a product page |
 | `find_products(db, low, high)` | `products.py` | B | the database, lowest and highest price | list of product dicts, cheapest first |
 | `build_index(db)` | `search.py` | C | the database | `None`; the index is saved |
@@ -28,6 +28,18 @@ A **product dict**:
 {"url": "https://...", "name": "A Light in the Attic", "price": 51.77,
  "in_stock": True, "category": "Poetry"}
 ```
+
+What `.extract()` gives back for each `.kind`:
+
+| `.kind` | `.extract()` gives back |
+| --- | --- |
+| `"product"` | a product dict (below) |
+| `"text"` | `{"title": ..., "text": ...}` |
+| `"job"` | `{"url", "title", "company", "location", "date_posted"}` |
+| `"quote"` | `{"url", "text", "author", "tags"}` (tags is a list of strings) |
+| `"article"` | `{"url", "headline", "author", "date_published"}` |
+
+Team B builds at least one of `"job"`, `"quote"` or `"article"`, and more if it picks "More page types". Every value is a string unless the table says otherwise.
 
 A **result dict**:
 

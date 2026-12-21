@@ -1,6 +1,8 @@
 # Final project: a class search engine
 
-The class turns the crawler into one small search engine. It crawls a website, saves every page and link in the database, recognizes product pages and pulls out their details, and lets you type words and get back the best pages in order.
+## What you are building
+
+The class builds one small search engine together. It crawls a website, saves every page and link in the database, recognizes product pages and pulls out their details, and lets you type words and get back the best pages in order. You start from the crawler the class already built, written in Python.
 
 The work is split into three parts. Each team of two owns one part.
 
@@ -10,111 +12,212 @@ The work is split into three parts. Each team of two owns one part.
 | B | Page types and products | factory, sorted list | `products.py` |
 | C | Index, search and ranking | hash map, heap | `search.py` |
 
-How a search gets answered once all three parts are done:
+This is how a search gets answered once all three parts are done:
 
 1. Team A's crawler visits the site and saves every page and link.
-2. Team B's extractors find the product pages and save each product's details.
+2. Team B's extractors work out what kind of page each one is (a product, a job posting, a quote or a plain page) and save its details.
 3. Team C's index records which words are on which pages.
 4. Someone types words into Team A's search screen.
-5. The screen calls Team C's `search()`, which returns the best pages in order.
+5. The screen calls Team C's search, which returns the best pages in order.
 
-Each team is graded on its own part and on the whole program running from crawl to search. Each student also does a live demo.
-
-## Before anyone writes code
-
-1. Read [CONTRACTS.md](CONTRACTS.md). It lists every function the parts use to talk to each other, and how to change one.
-2. The class agrees on the contract and merges it.
-3. Every contract function already exists as a stub that returns made-up data in the right shape (`link_map.py`, `products.py`, `search.py`). Build against the stubs, so no team waits for another. Replace your own team's stubs with real code.
-4. `python -m unittest tests/test_contract.py -v` checks that every contract function exists and returns the right shape. It passes on the stubs, and it has to keep passing on the real code.
+Each team is graded on its own part and on the whole program running from crawl to search. Each student also shows what she understands in a live demo.
 
 ## Rules for every team
 
-- **Branches:** one branch per change, named for the work, not the person.
-- **Reviews:** someone from a different team reviews every pull request. Nobody merges their own.
-- **The contract:** changes follow the steps in [CONTRACTS.md](CONTRACTS.md). Never change a contract function's name, arguments or return value in an ordinary pull request.
-- **Talking to other teams:** in GitHub issues, as [CONTRACTS.md](CONTRACTS.md) describes. If it is not written in an issue or a pull request, it was not agreed.
+### Start from the class crawler
+
+The class crawler has to run from start to finish before anyone builds on it. In the first class, the whole class gets it running on one site together. Then each team works on its own part in the same repository.
+
+### Agree on the contract before writing code
+
+The contract is the list of functions and tables the parts use to talk to each other. Before anyone writes code, the class agrees on it and writes it in the README. After that, do not change a function's name, what it takes or what it gives back without telling every team that uses it. A change to the contract goes in the README in the same pull request.
+
+In this repository the README points to [CONTRACTS.md](CONTRACTS.md), which holds the full contract and the steps for changing it.
+
+This is the starting contract. The class can change it before coding starts.
+
+| Function | Team | Takes | Gives back |
+| --- | --- | --- | --- |
+| `crawl(db, counts)` | A | the database, a dict of counts | the counts |
+| `top_linked(db, n)` | A | the database, how many | the `n` pages most linked to, with their link counts |
+| `make_extractor(html, url)` | B | a page's html and url | the right extractor for that page |
+| `read_product(html, url)` | B | a page's html and url | a product dict, or `None` if it is not a product page |
+| `find_products(db, low, high)` | B | the database, a price range | the products in that range, cheapest first |
+| `build_index(db)` | C | the database | nothing; the index is saved |
+| `search(db, query, limit=10)` | C | the database, the words typed, how many | a list of results, best first: url, title, score, preview |
+
+The shared tables are `pages` (url, status, title, text), `links` (from_url, to_url) and `products` (url, name, price, in_stock, category). Team C decides how to store the index.
+
+Every contract function already exists as a stub that returns made-up data in the right shape (`link_map.py`, `products.py`, `search.py`). Build against the stubs, so no team waits for another, and replace your own team's stubs with real code. `python -m unittest tests/test_contract.py -v` checks that every contract function exists and returns the right shape. It passes on the stubs, and it has to keep passing on the real code.
+
+### Build against the same test pages
+
+The folder `tests/pages` holds about ten saved pages: product pages, plain pages and one broken link. Every team builds and tests against these first, so no team has to wait for another team's part.
+
+### One test runs the whole program
+
+`tests/test_whole.py` crawls the saved pages, saves the products, builds the index, runs three searches and checks the results. Nothing is merged into `main` unless this test passes.
+
+### Branches and reviews
+
+- One branch per change, named for the work, not the person.
+- Someone from a different team reviews every pull request. Nobody merges their own.
+- Every pull request says which contract functions it touches.
 
 ### Which sites you may crawl
 
-Only these, one site per crawl, never following links to another site. Three of them are one section of a bigger site (webscraper.io/test-sites, realpython.github.io/fake-jobs, sandbox.oxylabs.io/products): there the crawl stays inside that section's path, not just on the same host.
+Crawl only these sites, one site per crawl, and never follow links to another site:
 
 - books.toscrape.com and quotes.toscrape.com
-- sandbox.oxylabs.io/products
 - webscraper.io/test-sites (the static pages)
 - realpython.github.io/fake-jobs
 - any other site the instructor approves first
 
-Every crawl follows the site's `robots.txt`, waits at least 1 second between requests, stops at the page limit, and sends a user agent that names the class project.
-
-### Using AI
-
-You can use any AI tool for code, research and debugging. You own everything you hand in: "the AI wrote it" does not excuse a bug or a line you cannot explain. In the demo you explain code and change it without AI.
-
-Each team keeps `docs/DECISIONS-TEAM-A.md` (or B, C). For every real choice, write what you picked, why, what you did not pick, and whether the idea came from you or from an AI.
+Every crawl follows the site's `robots.txt`, waits at least 1 second between requests, stops at the page limit (300 unless the instructor sets another), and sends a user agent that names the class project.
 
 ## Team A: crawler, link map and the screens
 
-**Must do**
+Team A makes the class crawler work on any approved site, saves the full link map, and builds the screens that run the program.
 
-- The crawler works on any approved site named in the settings, and stays inside the approved section of the site (same host and same starting path).
-- Team A adds the crawl rules: it checks `robots.txt` before each request, sends the class user agent, waits at least 1 second between requests, and enforces `max_pages` (never saves more pages than that).
+### Must do
+
+- The crawler works on any approved site named in the settings, and stays on that site.
+- It follows `robots.txt`, waits between requests, sends the class user agent, and stops at the page limit.
 - One bad page never stops the crawl. A very long title, an odd character or a page that does not answer is logged, and the crawl goes on.
-- Every link is saved each time it is found, not only the first time.
-- `top_linked(db, n)` in `link_map.py` returns the pages most linked to.
-- The screens (Flask or Streamlit, built with AI if you like): **Search** calls `search()`, **Products** calls `find_products()`, **Crawl** calls `crawl()`. The screens only call contract functions: no searching, ranking or extracting in screen code, and no made-up data once the real functions exist.
+- Every link is saved each time it is found, not only the first time. Team C may use these counts for ranking.
+- `top_linked(db, n)` returns the pages most linked to, using the links as a graph.
 
-**Pick at least two:** resume a stopped crawl from the database · skip unchanged pages using a hash · a priority queue for which page to visit next · a site report (clicks from the start page by breadth-first search, and every broken link) · connect the crawl screen to the live crawl view.
+### The screens
 
-**In the demo:** run a crawl and show the page limit stopping it. Follow one search from the search box to Team C's code and back.
+Build a small Python web app (Flask) that runs on your computer. You may build the screens with AI. Start from the UI files already in the repository.
+
+- **Search:** a box that calls `search()` and shows each result's title, link and preview, in the order `search()` returns them.
+- **Products:** a price range that calls `find_products()` and shows the products it returns.
+
+The screens only call the contract functions. No searching, ranking or extracting inside the screen code, no made-up data, and no features that the other parts do not provide.
+
+### Pick at least two
+
+- **Resume:** if a crawl stops, the next run picks up where it left off, using the database.
+- **Skip unchanged pages:** save a hash of each page and skip it on the next crawl if nothing changed.
+- **Best pages first:** a priority queue decides which page to visit next.
+- **Site report:** how many clicks each page is from the start page (breadth-first search), and every broken link with the page it was on.
+- **Live crawl view:** connect the crawl screen to the crawl log so it shows pages as they are visited.
+
+### In the demo
+
+- Run a crawl on an approved site and show the page limit stopping it.
+- Follow one search from the search box to Team C's code and back to the screen.
 
 ## Team B: page types and products
 
-**Must do**
+Team B decides what kind of page each page is, and pulls out the details that kind of page has. Products are one type. Each extra type is another extractor.
 
-- `make_extractor(html, url)` is a factory: a product extractor for a product page, a text extractor for any other page. A new page type is a new class, not a change to the crawler.
-- Research how to tell a product page. Start with schema.org product data, then handle pages that do not have it.
-- `read_product(html, url)` returns name, price (a number), in stock (`True`/`False`) and category.
-- Products are saved once each, even when found at two addresses.
-- `find_products(db, low, high)` keeps products in a list sorted by price and uses binary search to find the range. The database does not sort for this function.
-- It works on at least two approved shop sites.
+### Page types and schema.org
 
-The repository's history has an earlier `read_book` (in `parsers.py`) that works on books.toscrape.com. You may start from it.
+A website can say what a page is about in a way programs can read. Search engines use this to show prices, ratings or job details right in their results. The names come from schema.org, a shared list of page types and their fields. Some of the types:
 
-**Pick at least two:** quote pages (text, author, tags) · list pages that show many products · the cheapest product in each category · the same product on two sites · price changes between two crawls.
+| Type | Some of its fields |
+| --- | --- |
+| `Product` | name, price, in stock, brand |
+| `JobPosting` | title, company, location, date posted |
+| `Article` | headline, author, date published |
+| `Recipe` | name, ingredients, cooking time |
+| `Event` | name, start date, location |
 
-**In the demo:** run your extractors on a product page you did not use while building, and explain how the program decided its type. Show the binary search finding a price range.
+Most sites that use it put a hidden block in the page's html:
+
+```html
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "Product",
+ "name": "A Light in the Attic",
+ "offers": {"price": "51.77", "priceCurrency": "GBP"}}
+</script>
+```
+
+Other sites put it in html attributes instead, such as `itemtype="https://schema.org/Product"` on the part of the page that holds the product. Many pages have none at all, so the program also needs a second way to tell what a page is, from the page itself: where the price is, what the headings say, what the address looks like. Check each approved site's pages to see which way it uses.
+
+### Must do
+
+- `make_extractor(html, url)` is a factory. It looks at a page and returns the extractor for its type: a product extractor, an extractor for at least one other type (job postings, quotes or articles), and a text extractor (title and text) for any other page. A new page type is added by writing a new class, not by changing the crawler.
+- Tell each type apart by checking for schema.org data first, then by the page itself when there is none. Write down in your decisions file how you tell each type.
+- `read_product(html, url)` returns name, price, in stock and category. The price is a number, and in stock is `True` or `False`.
+- Products are saved in the `products` table. A product found at two addresses on the same site is saved once.
+- `find_products(db, low, high)` keeps the products in a list sorted by price and uses binary search to find the range.
+- It works on at least two approved shop sites, such as books.toscrape.com and the Oxylabs sandbox.
+
+The repository's history has an earlier `read_book` that works on books.toscrape.com. You may start from it.
+
+### Pick at least two
+
+- **More page types:** a third or fourth type, such as quotes (text, author, tags) or articles (headline, author, date).
+- **List pages:** recognize a page that lists many products, and handle it differently from a single product page.
+- **Cheapest by category:** the cheapest product in each category.
+- **Same product, two sites:** match products with the same name across sites.
+- **Price changes:** on a second crawl, report which prices changed.
+
+### In the demo
+
+- Run your extractors on a product page from an approved site you did not use while building, and explain how the program decided what kind of page it is.
+- Show the binary search finding a price range.
 
 ## Team C: index, search and ranking
 
-**Must do**
+Team C builds the index of which words are on which pages, and the search that returns the best pages in order.
 
-- Before building, write five searches on the test pages and the page you expect first for each. Keep them in the tests and run them after every ranking change.
-- Split text into words, lower case, without punctuation. Decide what to do with words like "the" and with "book" and "books", and write it in your decisions file.
-- The index: a dictionary from each word to the pages it is on and how many times. Store it so a search does not read every page again.
-- Search for one word, and for several words (pages with all of them, using set intersection).
-- Rank by how often the words appear, then add at least one improvement you can explain: rare words count more (TF-IDF), title matches count more, or more-linked pages count more (`top_linked`).
-- Use a heap for the top results instead of sorting every match.
-- Each result has a preview: a short piece of text around the first match.
+### Must do
 
-**Pick at least one:** exact phrases · OR searches · autocomplete with a trie · "did you mean?" for a word not in the index.
+- **Test searches first.** Before building, write five searches on the shared test pages and the page you expect first for each. Keep them in the tests, and run them after every change to the ranking.
+- **Words:** split each page's text into words, lower case, without punctuation. Decide what to do with very common words like "the" and with forms like "book" and "books", and write the choice in `docs/DECISIONS.md`.
+- **The index:** a dictionary (db table) from each word to the pages it is on and how many times. Store it so a search does not read every page again.
+- **Searching:** a search for one word, and a search for several words that returns pages containing all of them, using set intersection.
+- **Ranking:** start with how many times the words appear. Then add at least one improvement you can explain, such as rare words counting more (research TF-IDF), matches in the title counting more, or pages with more links to them counting more, using Team A's link counts.
+- **Top results:** use a heap to get the best results, instead of sorting every page that matched.
+- **Preview:** each result shows a short piece of text around the first match.
 
-**In the demo:** for a search you have not seen, say which page will come first and work out its score by hand, then run it. Explain why one result beat another.
+### Pick at least one
 
-## Milestones
+- **Exact phrases:** save where each word appears, so a phrase in quotes only matches those words side by side.
+- **Any of the words:** an OR search, next to the AND search.
+- **Autocomplete:** suggest words as you type, using a trie.
+- **"Did you mean?":** for a word that is not in the index, suggest the closest word that is.
 
-| Milestone | What is done |
-| --- | --- |
-| 1 | Teams formed. `docs/CONTRACTS.md` merged. The crawler runs from start to finish on one approved site. |
-| 2 | Each team's must-do work runs on the test pages and is merged. The contract test passes. |
-| 3 | The whole program runs on one approved site, from crawl to the search screen. Your extras are done. |
-| 4 | The live demo. |
+### In the demo
 
-## The demo
+- For a search you have not seen before, say which page will come first and work out its score by hand. Then run it.
+- Explain why one result beat another, and show how each version of the ranking did on your five test searches.
 
-Each student, on her own:
+## Milestones, demo and grading
 
-1. Explains a piece of her team's code that the instructor picks.
-2. Makes a small change to it without AI, and says what will change before running it.
-3. Says what each of the other two parts takes in and gives back.
+### Milestones
 
-Then the team does the steps in its own "In the demo" list.
+| Milestone | What is done | Due |
+| --- | --- | --- |
+| 1 | Teams formed. The contract is in the README. The class crawler runs from start to finish on one approved site. | [due] |
+| 2 | Each team's must-do work runs on the shared test pages and is merged. `tests/test_whole.py` passes. | [due] |
+| 3 | The whole program runs on one approved site, from crawl to the search screen. The extras you picked are done. | [due] |
+| 4 | The live demo. | [due] |
+
+### The demo
+
+Each student does the demo herself:
+
+1. The instructor picks a piece of your team's code. You explain what it does and why it is written that way.
+2. You make a small change to it without AI, and say what will change before you run it.
+3. You say what each of the other two parts takes in and gives back.
+
+Then your team does the steps in its own "In the demo" section.
+
+### Grading
+
+| What | Who | Weight |
+| --- | --- | --- |
+| Your team's must-do work | team | [weight] |
+| Your team's picked extras | team | [weight] |
+| The whole program running from crawl to search | whole class | [weight] |
+| `docs/DECISIONS.md`, tests and reviewed pull requests | team | [weight] |
+| Your own demo | you | [weight] |
+
+## AI
+
+AI may be used for: debugging, test creation, research, learning about different functions, algorithm instruction, UI.

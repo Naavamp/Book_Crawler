@@ -34,12 +34,29 @@ class TextExtractor:
         return {"title": "A made-up title", "text": "Made-up text for this page."}
 
 
+class QuoteExtractor:
+    """STUB for the second page type. kind is "quote"; extract() gives back
+    {"url", "text", "author", "tags"}. Team B may build "job" or "article"
+    instead (see docs/CONTRACTS.md)."""
+    kind = "quote"
+
+    def __init__(self, html, url):
+        self.html, self.url = html, url
+
+    def extract(self):
+        return {"url": self.url, "text": "A made-up quote.",
+                "author": "A made-up author", "tags": ["made-up"]}
+
+
 def make_extractor(html, url):
     """Factory: the right extractor for this page.
 
-    STUB: calls a page a product page when its url has "catalogue/" and does not
-    have "category/". Team B replaces this with real checks of the html.
+    STUB: calls a page a quote page when it is on quotes.toscrape.com, and a
+    product page when its url has "catalogue/" and does not have "category/".
+    Team B replaces this with real checks of the html (schema.org first).
     """
+    if "quotes.toscrape.com" in url:
+        return QuoteExtractor(html, url)
     if "catalogue/" in url and "category/" not in url:
         return ProductExtractor(html, url)
     return TextExtractor(html, url)
