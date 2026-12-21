@@ -51,11 +51,11 @@ Every contract function already exists as a stub that returns made-up data in th
 
 ### Build against the same test pages
 
-The folder `tests/pages` holds about ten saved pages: product pages, plain pages and one broken link. Every team builds and tests against these first, so no team has to wait for another team's part.
+The folder `tests/pages` holds the saved test pages. The class adds the rest (product pages, plain pages and one broken link) before Milestone 2. Every team builds and tests against these first, so no team has to wait for another team's part.
 
 ### One test runs the whole program
 
-`tests/test_whole.py` crawls the saved pages, saves the products, builds the index, runs three searches and checks the results. Nothing is merged into `main` unless this test passes.
+`tests/test_whole.py` crawls the saved pages, saves the products, builds the index, runs three searches and checks the results. Team A creates it at Milestone 2. After that, nothing is merged into `main` unless this test passes.
 
 ### Branches and reviews
 
@@ -146,7 +146,7 @@ Other sites put it in html attributes instead, such as `itemtype="https://schema
 - `find_products(db, low, high)` keeps the products in a list sorted by price and uses binary search to find the range.
 - It works on at least two approved shop sites, such as books.toscrape.com and the Oxylabs sandbox.
 
-The repository's history has an earlier `read_book` that works on books.toscrape.com. You may start from it.
+The repository has an earlier `read_book` in `book_parser.py` that works on books.toscrape.com. You may start from it.
 
 ### Pick at least two
 
@@ -193,7 +193,7 @@ Team C builds the index of which words are on which pages, and the search that r
 
 | Milestone | What is done | Due |
 | --- | --- | --- |
-| 1 | Teams formed. The contract is in CONTRACTS.md. The class crawler runs from start to finish on one approved site. | [due] |
+| 1 | Teams formed. The contract is in CONTRACTS.md. Teams B and C: `tests/test_contract.py` passes on their stubs. The class crawler runs from start to finish on one approved site. | [due] |
 | 2 | Each team's must-do work runs on the shared test pages and is merged. `tests/test_whole.py` passes. | [due] |
 | 3 | The whole program runs on one approved site, from crawl to the search screen. The extras you picked are done. | [due] |
 | 4 | The live demo. | [due] |
