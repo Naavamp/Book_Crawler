@@ -9,6 +9,7 @@ import results
 from parsers import find_links, read_page
 from settings import CrawlSettings, make_fetcher
 import crawl_log
+from blocklist import is_blocked
 
 _worker_context = threading.local()
 
@@ -80,6 +81,9 @@ def crawl(db, counts):
                             counts["external"] += 1
                         if link not in seen:
                             seen.add(link)
+                            if is_blocked(link):  # title not appropriate: never fetch it
+                                counts["blocked"] = counts.get("blocked", 0) + 1
+                                continue
                             if urlparse(link).netloc == urlparse(base_url).netloc:  # link is not external
                                 frontier.append(link)
                             db.save_link(result["url"], link)
