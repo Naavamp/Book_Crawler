@@ -1,15 +1,19 @@
 ##Efrat
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
 
 class CrawlSettings:
     """Read-only settings. Every call gives back the same object (a Singleton, made in __new__).
-        Fields: start = "https://books.toscrape.com/index.html", workers = 4,
-        delay = 0.2, max_pages = 2000, db_file = "books.db"."""
+        Fields: start = "http://books.toscrape.com/index.html", workers = 4,
+        delay = 0.2, max_pages = 2000, db_file = DATABASE_URL from the environment."""
 
-    start = "https://books.toscrape.com/index.html"
+    start = "http://books.toscrape.com/index.html"
     workers = 4
     delay = 0.2
     max_pages = 2000
-    db_file = "books.db"
+    db_file = os.getenv("DATABASE_URL")
 
     _instance = None
 

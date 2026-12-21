@@ -1,4 +1,5 @@
 """Part 1 tests. Run from the repo folder:  python -m unittest tests/test_part1_settings.py -v"""
+import os
 import unittest
 
 from settings import CrawlSettings, make_fetcher
@@ -10,11 +11,12 @@ class TestCrawlSettings(unittest.TestCase):
 
     def test_values(self):
         s = CrawlSettings()
-        self.assertEqual(s.start, "https://books.toscrape.com/index.html")
+        self.assertEqual(s.start, "http://books.toscrape.com/index.html")
         self.assertEqual(s.workers, 4)
         self.assertEqual(s.delay, 0.2)
         self.assertEqual(s.max_pages, 2000)
-        self.assertEqual(s.db_file, "books.db")
+        self.assertTrue(s.db_file == os.getenv("DATABASE_URL"),
+                        "db_file should match DATABASE_URL")
 
     def test_read_only(self):
         with self.assertRaises(AttributeError):
