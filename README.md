@@ -228,6 +228,19 @@ Mac/Linux:   export TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:
 
 You don't need Postgres on your own computer: GitHub runs it for you (below).
 
+**Database username and password.** Never put them in the code or in a commit. Each person keeps them
+in a `.env` file in the repo folder, which git ignores and `load_dotenv()` reads when you run the code:
+
+```
+Mac/Linux:   cp .env.example .env
+PowerShell:  Copy-Item .env.example .env
+```
+
+Then fill in `.env` with the real username and password (ask the team for them). `DATABASE_URL` is the
+real database the crawler writes to; `TEST_DATABASE_URL` is an empty one the part 5 tests may wipe.
+On GitHub the same values come from the repository's Actions secrets `DB_USER`, `DB_PASSWORD` and
+`DATABASE_URL` (Settings, Secrets and variables, Actions).
+
 **On GitHub.** A part's tests run on GitHub Actions only when that part's own files change (its `.py` file
 or its test file), with a practice Postgres database for part 5. So a pull request that changes only
 `parsers.py` runs only the part 3 check. Click a check to see which tests failed and why. The badges at the

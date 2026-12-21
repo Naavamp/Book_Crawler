@@ -26,9 +26,12 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-    # DB_USER and DB_PASSWORD come from the repository's Actions secrets
+    # DB_USER, DB_PASSWORD and DATABASE_URL come from the repository's Actions secrets
     # (Settings > Secrets and variables > Actions). Without them, postgres/postgres is used.
+    # The tests use TEST_DATABASE_URL (the throwaway database above), never DATABASE_URL:
+    # BookDB drops its tables, so tests must not touch the real database.
     env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
       TEST_DATABASE_URL: postgresql://${{ secrets.DB_USER || 'postgres' }}:${{ secrets.DB_PASSWORD || 'postgres' }}@localhost:5432/books_test
     steps:
       - uses: actions/checkout@v4
