@@ -95,6 +95,8 @@ function parse(txt){
   if(!a.length)throw 0;return a;
 }
 function load(arr){
+  arr=arr.filter(e=>!e.event||e.event==='fetch');  // only fetch lines; older logs have no event
+  if(!arr.length)throw 0;
   ev=arr.map(e=>({t:+e.t,w:e.worker,workers:e.workers,url:String(e.url),status:e.status??200,ms:e.ms??300}));
   const t0=Math.min(...ev.map(e=>e.t));
   ev.forEach(e=>{e.t-=t0;e.end=e.t+e.ms/1000});

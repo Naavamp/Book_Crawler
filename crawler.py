@@ -55,7 +55,9 @@ def crawl(db, counts):
     frontier = deque([base_url])
     pending = set()
     seen = {base_url}
+    parent_of = {base_url: None}   # for the crawl log: the page each url was first found on
     crawl_log.reset(workers=max_num_threads)
+    crawl_log.log_start(base_url, max_num_threads, CrawlSettings().max_pages, CrawlSettings().delay)
     worker_numbers = queue.Queue()
     for worker_number in range(1, max_num_threads + 1):
         worker_numbers.put(worker_number)
@@ -69,25 +71,37 @@ def crawl(db, counts):
             done, pending = wait(pending, return_when=FIRST_COMPLETED)
             for future in done:
                 result = future.result()
+                saved = {"page": 1}   # for the crawl log: rows saved for this page
+                new_links = 0         # for the crawl log: links added to the frontier
                 db.save_page(result["url"], result["status"], result["title"], result["text"])
                 if result["status"] == 200:
                     counts["pages"] += 1
                     if result["title"] is not None:
                         db.save_title(result["title"])
+                        saved["title"] = 1
                     if result["text"] is not None:
                         db.save_text(result["text"])
+                        saved["text"] = 1
                     for link in result["links"]:
                         if urlparse(link).netloc != urlparse(base_url).netloc:  # link is external
                             counts["external"] += 1
+                            crawl_log.log_external(link, result["url"])
                         if link not in seen:
                             seen.add(link)
                             if is_blocked(link):  # title not appropriate: never fetch it
                                 counts["blocked"] = counts.get("blocked", 0) + 1
                                 continue
+                            parent_of[link] = result["url"]
                             if urlparse(link).netloc == urlparse(base_url).netloc:  # link is not external
                                 frontier.append(link)
+                                new_links += 1
                             db.save_link(result["url"], link)
+                            saved["link"] = saved.get("link", 0) + 1
                 else:
                     counts["broken"] += 1
+                kind = "text" if result["status"] == 200 else "broken"
+                crawl_log.log_page(result["url"], parent_of.get(result["url"]), result["status"], kind,
+                                   result["title"], len(result["links"]), new_links, len(frontier),
+                                   saved, counts)
     db.commit()
     return counts
