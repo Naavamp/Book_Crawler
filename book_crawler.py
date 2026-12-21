@@ -4,7 +4,7 @@ from collections import deque
 from urllib.parse import urlparse
 
 from fetch import HttpFetcher
-from book_parsers import find_links, read_book
+from book_parser import find_links, read_book
 from settings import CrawlSettings
 
 fetcher = HttpFetcher
