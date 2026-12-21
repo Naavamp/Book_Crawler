@@ -84,7 +84,7 @@
 
 **Files:** Modify `products.py`, `general_database.py` (`save_product`).
 
-- [ ] **Step 1:** Tests: `read_product` gives a float price and a bool `in_stock` on books.toscrape and the Oxylabs sandbox pages; the same product at two URLs saves once; `find_products(db, 10, 20)` returns only that range.
+- [ ] **Step 1:** Tests: `read_product` gives a float price and a bool `in_stock` on books.toscrape and web-scraping.dev pages; the same product at two URLs saves once; `find_products(db, 10, 20)` returns only that range.
 - [ ] **Step 2:** Implement; `find_products` keeps a price-sorted list and uses `bisect`.
 - [ ] **Step 3:** Run; the expected failure in `test_contract.py` now passes; remove its `expectedFailure`. Commit.
 

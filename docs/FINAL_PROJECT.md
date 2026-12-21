@@ -68,7 +68,12 @@ The folder `tests/pages` holds the saved test pages. The class adds the rest (pr
 Crawl only these sites, one site per crawl, and never follow links to another site:
 
 - books.toscrape.com and quotes.toscrape.com
-- sandbox.oxylabs.io/products
+- web-scraping.dev and scrapeme.live (their product pages carry schema.org data as JSON-LD)
+- en.wikipedia.org, article pages only (each carries a schema.org `Article` as JSON-LD). Read these warnings first:
+  - It is a real site that real people use, not a practice sandbox. Keep the page limit at 300 or lower and never run more than one crawl at a time.
+  - Follow only `/wiki/` article links. Skip pages whose names start with `Special:`, `Talk:`, `User:`, `File:` or `Wikipedia:`, and the edit and history pages.
+  - Wikipedia blocks programs that send no clear user agent. Send one that names the class project and says what it is for.
+  - The articles are written by anyone and are not filtered for the class. Keep the title blocklist on.
 - webscraper.io/test-sites (the static pages)
 - realpython.github.io/fake-jobs
 - any other site the instructor approves first
@@ -147,7 +152,7 @@ Other sites put it in html attributes instead, such as `itemtype="https://schema
 - `read_product(html, url)` returns name, price, in stock and category. The price is a number, and in stock is `True` or `False`.
 - Products are saved in the `products` table. A product found at two addresses on the same site is saved once.
 - `find_products(db, low, high)` keeps the products in a list sorted by price and uses binary search to find the range.
-- It works on at least two approved shop sites, such as books.toscrape.com and the Oxylabs sandbox.
+- It works on at least two approved shop sites, such as books.toscrape.com and web-scraping.dev.
 
 The repository has an earlier `read_book` in `book_parser.py` that works on books.toscrape.com. You may start from it.
 
