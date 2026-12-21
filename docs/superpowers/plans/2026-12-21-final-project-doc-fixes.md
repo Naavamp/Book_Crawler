@@ -32,20 +32,20 @@
 **Files:**
 - Modify: `README.md` (section "The rule: keep the contract", lines 15–30)
 
-- [ ] **Step 1:** Replace the old contract tables in `README.md` with one line: "The final-project contract is in [docs/CONTRACTS.md](docs/CONTRACTS.md). Do not change a function's name, its arguments or what it returns without telling every team that uses it." Keep the line-5 pointer.
-- [ ] **Step 2:** Run `grep -n "save_page\|save_title" README.md`. Expected: no output.
-- [ ] **Step 3:** Commit: `docs(readme): point to CONTRACTS.md instead of the old contract`.
+- [x] **Step 1:** (Done differently: the six-part spec was kept, labelled as the earlier class crawler.) Replace the old contract tables in `README.md` with one line: "The final-project contract is in [docs/CONTRACTS.md](docs/CONTRACTS.md). Do not change a function's name, its arguments or what it returns without telling every team that uses it." Keep the line-5 pointer.
+- [x] **Step 2:** Run `grep -n "save_page\|save_title" README.md`. Expected: no output.
+- [x] **Step 3:** Commit: `docs(readme): point to CONTRACTS.md instead of the old contract`.
 
 ### Task 2: Milestone 1 and test pages say what exists
 
 **Files:**
 - Modify: `docs/FINAL_PROJECT.md` (around line 55 and the Milestone 1 row near line 196)
 
-- [ ] **Step 1:** Replace the "about ten saved pages" sentence with: "`tests/pages` holds the saved test pages. The class adds the rest before Milestone 2." Add after the `tests/test_whole.py` sentence: "Team A creates it at Milestone 2."
-- [ ] **Step 2:** Replace the Milestone 1 row with: "Teams formed. The contract is in CONTRACTS.md. Teams B and C: `tests/test_contract.py` passes on their stubs. The class crawler runs from start to finish on one approved site."
-- [ ] **Step 3:** Replace "The repository's history has an earlier `read_book`" with "The repository has an earlier `read_book` in `book_parser.py`".
-- [ ] **Step 4:** Run `grep -n "about ten\|history has" docs/FINAL_PROJECT.md`. Expected: no output.
-- [ ] **Step 5:** Commit: `docs(final-project): Milestone 1 task for every team; test pages as they are`.
+- [x] **Step 1:** Replace the "about ten saved pages" sentence with: "`tests/pages` holds the saved test pages. The class adds the rest before Milestone 2." Add after the `tests/test_whole.py` sentence: "Team A creates it at Milestone 2."
+- [x] **Step 2:** Replace the Milestone 1 row with: "Teams formed. The contract is in CONTRACTS.md. Teams B and C: `tests/test_contract.py` passes on their stubs. The class crawler runs from start to finish on one approved site."
+- [x] **Step 3:** Replace "The repository's history has an earlier `read_book`" with "The repository has an earlier `read_book` in `book_parser.py`".
+- [x] **Step 4:** Run `grep -n "about ten\|history has" docs/FINAL_PROJECT.md`. Expected: no output.
+- [x] **Step 5:** Commit: `docs(final-project): Milestone 1 task for every team; test pages as they are`.
 
 ### Task 3: Files the instructions name exist
 
@@ -53,11 +53,11 @@
 - Create: `docs/DECISIONS.md`
 - Modify: `requirements.txt`
 
-- [ ] **Step 1:** Create `docs/DECISIONS.md` with a heading per team (`## Team A`, `## Team B`, `## Team C`) and the line "Each decision: what you chose, what else you considered, why."
-- [ ] **Step 2:** Add `flask` to `requirements.txt`.
-- [ ] **Step 3:** Run `pip install -r requirements.txt` and `python -c "import flask"`. Expected: no error.
-- [ ] **Step 4:** Run `python -m unittest discover tests`. Expected: failures=3 (test_part4), expected failures=1.
-- [ ] **Step 5:** Commit: `chore(final-project): add DECISIONS.md and flask`.
+- [x] **Step 1:** Create `docs/DECISIONS.md` with a heading per team (`## Team A`, `## Team B`, `## Team C`) and the line "Each decision: what you chose, what else you considered, why."
+- [x] **Step 2:** Add `flask` to `requirements.txt`.
+- [x] **Step 3:** Run `pip install -r requirements.txt` and `python -c "import flask"`. Expected: no error.
+- [x] **Step 4:** Run `python -m unittest discover tests`. Expected: failures=3 (test_part4), expected failures=1.
+- [x] **Step 5:** Commit: `chore(final-project): add DECISIONS.md and flask`.
 
 ## Not in this plan
 
