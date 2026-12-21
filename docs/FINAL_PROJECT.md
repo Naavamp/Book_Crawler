@@ -30,9 +30,8 @@ The class crawler has to run from start to finish before anyone builds on it. In
 
 ### Agree on the contract before writing code
 
-The contract is the list of functions and tables the parts use to talk to each other. Before anyone writes code, the class agrees on it and writes it in the README. After that, do not change a function's name, what it takes or what it gives back without telling every team that uses it. A change to the contract goes in the README in the same pull request.
+The contract is the list of functions and tables the parts use to talk to each other. Before anyone writes code, the class agrees on it and writes it in [CONTRACTS.md](CONTRACTS.md), which the README links to. After that, do not change a function's name, what it takes or what it gives back without telling every team that uses it. A change to the contract goes in CONTRACTS.md in the same pull request.
 
-In this repository the README points to [CONTRACTS.md](CONTRACTS.md), which holds the full contract and the steps for changing it.
 
 This is the starting contract. The class can change it before coding starts.
 
@@ -194,7 +193,7 @@ Team C builds the index of which words are on which pages, and the search that r
 
 | Milestone | What is done | Due |
 | --- | --- | --- |
-| 1 | Teams formed. The contract is in the README. The class crawler runs from start to finish on one approved site. | [due] |
+| 1 | Teams formed. The contract is in CONTRACTS.md. The class crawler runs from start to finish on one approved site. | [due] |
 | 2 | Each team's must-do work runs on the shared test pages and is merged. `tests/test_whole.py` passes. | [due] |
 | 3 | The whole program runs on one approved site, from crawl to the search screen. The extras you picked are done. | [due] |
 | 4 | The live demo. | [due] |
