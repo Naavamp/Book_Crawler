@@ -36,27 +36,41 @@ def parse_price(text): #to save price of a product no matter the symbols used [,
 
 #----------------------------------------
 
-class TextExtractor:
+class BaseExtractor:
+    kind = ""
+
+    def __init__(self, soup, url):
+        self.soup = soup
+        self.url = url
+
+#----------------------------------------
+
+class TextExtractor(BaseExtractor):
+    kind = "text"
+
     @classmethod
     def can_handle(cls, soup, url):
         return True
 
-    def extract(self, soup, url):
+    def extract(self):
+        soup = self.soup
+        url = self.url
+
         title = ""
         if soup.title:
             title = soup.title.get_text(strip=True)
 
         text =  soup.get_text(separator=" ", strip=True)
         return {
-            "type": "text",
             "title": title,
-            "text": text,
-            "url": url
+            "text": text
         }
 
 #----------------------------------------
 
-class ProductExtractor:
+class ProductExtractor(BaseExtractor):
+    kind = "product"
+
     @classmethod
     def can_handle(cls, soup, url):
         # check for Schema.org
@@ -74,7 +88,10 @@ class ProductExtractor:
             return True
         return False
 
-    def extract(self, soup, url):
+    def extract(self):
+        soup = self.soup
+        url = self.url
+
         product = {
             "name": "",
             "price": None,
@@ -150,7 +167,9 @@ class ProductExtractor:
         return product
 #----------------------------------------
 
-class QuoteExtractor:
+class QuoteExtractor(BaseExtractor):
+    kind = "quote"
+
     @classmethod
     def can_handle(cls, soup, url):
         # check if it has a Creative Work tag
@@ -164,7 +183,10 @@ class QuoteExtractor:
 
         return False
 
-    def extract(self, soup, url):
+    def extract(self):
+        soup = self.soup
+        url = self.url
+
         # find 1st quote block on the page
         quote_block = soup.select_one("div.quote")
 
@@ -208,5 +230,5 @@ def make_extractor(html, url):
     soup = BeautifulSoup(html, "html.parser")
     for cls in EXTRACTORS:
         if cls.can_handle(soup, url):
-            return cls()
-    return TextExtractor()
+            return cls(soup, url)
+    return TextExtractor(soup, url)
