@@ -72,11 +72,11 @@ These methods are part of the contract:
 | `search_pages(query, limit)` | C writes, A reviews | list of `(url, title, score, preview)`, best first |
 | `suggest_titles(prefix, limit)` | C writes, A reviews | list of page titles |
 
-| Table | Columns |
-| --- | --- |
-| `pages` | url (unique, `TEXT`), status, title (`TEXT`), text |
-| `links` | from_url, to_url |
-| `products` | url, name, price, in_stock, category |
+| Table | Columns                                                            |
+| --- |--------------------------------------------------------------------|
+| `pages` | url (unique, `TEXT`), status, title (`TEXT`), text                 |
+| `links` | from_url, to_url                                                   |
+| `products` | url, name, price, in_stock, category, site (unique: `(site, name)`) |
 
 Team C stores its index in Postgres: a `tsvector` column on `pages`, made from `title` and `text`, with a GIN index on it. No new table.
 
