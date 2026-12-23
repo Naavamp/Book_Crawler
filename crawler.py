@@ -10,6 +10,7 @@ from parsers import find_links, read_page
 from settings import CrawlSettings, make_fetcher
 import crawl_log
 from blocklist import is_blocked
+from robots import RobotsRules
 
 _worker_context = threading.local()
 
@@ -52,12 +53,16 @@ def crawl(db, counts):
     Returns counts."""
     base_url = CrawlSettings().start
     max_num_threads = CrawlSettings().workers
+    robots = RobotsRules(CrawlSettings().user_agent, make_fetcher)
     frontier = deque([base_url])
     pending = set()
     seen = {base_url}
     parent_of = {base_url: None}   # for the crawl log: the page each url was first found on
     crawl_log.reset(workers=max_num_threads)
     crawl_log.log_start(base_url, max_num_threads, CrawlSettings().max_pages, CrawlSettings().delay)
+    if not robots.allowed(base_url):   # even the start page is not allowed
+        frontier.clear()
+        counts["disallowed"] = counts.get("disallowed", 0) + 1
     worker_numbers = queue.Queue()
     for worker_number in range(1, max_num_threads + 1):
         worker_numbers.put(worker_number)
@@ -93,8 +98,11 @@ def crawl(db, counts):
                                 continue
                             parent_of[link] = result["url"]
                             if urlparse(link).netloc == urlparse(base_url).netloc:  # link is not external
-                                frontier.append(link)
-                                new_links += 1
+                                if robots.allowed(link):
+                                    frontier.append(link)
+                                    new_links += 1
+                                else:  # robots.txt says no: never fetch it
+                                    counts["disallowed"] = counts.get("disallowed", 0) + 1
                             db.save_link(result["url"], link)
                             saved["link"] = saved.get("link", 0) + 1
                 else:

@@ -14,6 +14,7 @@ class CrawlSettings:
     delay = 0.2
     max_pages = 2000
     db_file = os.getenv("DATABASE_URL")
+    user_agent = "BookCrawlerClassProject/1.0 (school project)"
 
     _instance = None
 
