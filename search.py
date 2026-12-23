@@ -29,3 +29,15 @@ def search(db, query, limit=10):
          "preview": f"...another made-up preview around '{query}'..."},
     ]
     return fake[:limit]
+
+
+def suggest(db, prefix, limit=10):
+    """Page titles that start with prefix, at most limit of them.
+
+    STUB: gives back made-up titles. Team C replaces this with the real titles
+    from the database.
+    """
+    if not prefix.strip():
+        return []
+    fake = ["A Light in the Attic", "A Made-Up Title"]
+    return fake[:limit]
