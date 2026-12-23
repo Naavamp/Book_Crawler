@@ -78,6 +78,8 @@ These methods are part of the contract:
 | `links` | from_url, to_url |
 | `products` | url, name, price, in_stock, category |
 
+`pages` holds the pages of every site crawled. `search` and `suggest` cover all of them.
+
 Team C stores its index in Postgres: a `tsvector` column on `pages`, made from `title` and `text`, with a GIN index on it. No new table.
 
 `tests/test_contract.py` checks every function and `GeneralDB` method in this file: that it exists, takes the agreed arguments (extra optional arguments after them are allowed), and gives back the agreed shape. It checks names, arguments and shapes only, not that the answers are right; each team's own tests do that. It must pass before any pull request is merged. Until `GeneralDB` is built, its check is marked as an expected failure; Team A removes that mark when it builds `GeneralDB`.
