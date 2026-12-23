@@ -1,10 +1,360 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Title</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crawl graph</title>
+<!--
+  Replays a crawl as a graph, one step at a time (issue #27).
+  Reads crawl_log.jsonl, written by crawl_log.py (see its docstring for the line formats):
+    start     the settings the crawl used
+    fetch     one per fetched page: worker, status, ms
+    page      one per handled page: parent, type, links, queue, saved rows, counts
+    external  one per link to another site
+  Each "page" or "external" line is one step. Nodes are placed in columns by depth from
+  the start page and never move. Works offline: open the file in a browser.
+-->
+<style>
+:root{--bg:#f2f5f7;--fg:#16212a;--mut:#617080;--card:#fff;--line:#dbe2e8;
+  --text:#3b7dd8;--product:#2a9d6f;--broken:#d23b3b;--ext:#8a99a6;--cur:#16212a;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#10161b;--fg:#e6edf2;--mut:#8a99a6;--card:#18212a;--line:#27333d;
+  --text:#5b9cf0;--product:#3fbf8c;--broken:#f0645f;--ext:#6f7f8c;--cur:#e6edf2;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 40px}
+h1{margin:0;font-size:26px}
+.sub{margin:4px 0 14px;color:var(--mut);max-width:75ch}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+button,select,.file{font:inherit;font-size:14px;color:var(--fg);background:var(--card);border:1px solid var(--line);
+  border-radius:8px;padding:6px 12px;cursor:pointer}
+button.main{background:var(--fg);color:var(--bg);border-color:var(--fg);min-width:78px}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,select:focus-visible,.file:focus-within,input[type=range]:focus-visible{outline:2px solid #3b8fd4;outline-offset:2px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+#stepNo{margin-left:auto;color:var(--mut);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;margin:2px 0 10px}
+#msg{color:var(--broken);font-size:13px;min-height:1em;margin:0 0 6px}
+#msg.info{color:var(--mut)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}
+@media (max-width:880px){.layout{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.panel h2{margin:0 0 8px;font-size:14px;font-weight:600}
+#graphBox{overflow:auto;max-height:72vh;border-radius:6px}
+canvas{display:block;cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;color:var(--mut);font-size:12.5px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.cards{display:grid;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.card h3{margin:0 0 4px;font-size:13px;font-weight:600}
+.card h3 span{color:var(--mut);font-weight:400}
+.card dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 10px;font-size:13px}
+.card dt{color:var(--mut)}
+.card dd{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card.on{border-color:var(--text)}
+.good{color:var(--product)}.bad{color:var(--broken)}
+</style>
 </head>
 <body>
+<main>
+<h1>Crawl graph</h1>
+<p class="sub">Each circle is a page and each line is the link the crawler followed to find it. Play the crawl back one step at a time; the cards on the right show what each part of the program did in that step.</p>
 
+<div class="ctl">
+  <button class="main" id="play">Play</button>
+  <button id="back" aria-label="Step back">&#9664; Step</button>
+  <button id="next" aria-label="Step forward">Step &#9654;</button>
+  <button id="restart">Restart</button>
+  <label>Speed <select id="speed">
+    <option value=".25">0.25&times;</option><option value=".5">0.5&times;</option><option value="1" selected>1&times;</option>
+    <option value="2">2&times;</option><option value="4">4&times;</option><option value="10">10&times;</option></select></label>
+  <button id="demo">Demo crawl</button>
+  <label class="file">Load crawl log<input type="file" id="logFile" accept=".jsonl,.json,.txt"></label>
+  <label class="file">Load totals.json<input type="file" id="totalsFile" accept=".json"></label>
+  <span id="stepNo">Step 0 / 0</span>
+</div>
+<p id="msg"></p>
+<input type="range" id="slider" min="0" max="0" step="1" value="0" aria-label="Step">
+
+<div class="layout">
+  <div class="panel">
+    <h2 id="graphTitle">Pages found so far</h2>
+    <div id="graphBox"><canvas id="cv"></canvas></div>
+    <div class="legend">
+      <span><i style="background:var(--text)"></i>page</span>
+      <span><i style="background:var(--product)"></i>product page</span>
+      <span><i style="background:var(--broken)"></i>broken (not 200)</span>
+      <span><i style="border:2px dashed var(--ext)"></i>other site, not followed</span>
+      <span><i style="border:3px solid var(--cur)"></i>this step</span>
+    </div>
+  </div>
+  <div class="cards" id="cards"></div>
+</div>
+</main>
+
+<script>
+// ---------- state ----------
+let start = null;        // the "start" line, or null
+let steps = [];          // "page" and "external" lines, in the order they were written
+let fetches = {};        // url -> its "fetch" line
+let nodes = {};          // url -> {x, y, row, depth, kind, step}: placed once by layout()
+let edges = [];          // {from, to, step, dashed}
+let totals = null;       // totals.json, if loaded
+let current = 0;         // index of the step on screen
+let timer = null;
+
+const COL_W = 170, PAD = 28, MAX_H = 12000;   // browsers draw nothing on a canvas that is too tall
+let rowH = 24, R = 7;    // row height and circle size: layout() shrinks them for a big crawl
+let manySites = false;   // true when the crawl visited more than one site
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const path = u => String(u ?? '').replace(/^(https?|file):\/\/[^/]*/, '') || String(u ?? '');
+const site = u => (String(u ?? '').match(/^https?:\/\/([^/]+)/) || [])[1] || '';
+const short = u => manySites ? site(u) + path(u) : path(u);   // name the site only when there are several
+
+// ---------- reading the log ----------
+function parse(text) {
+  text = text.trim();
+  if (!text) throw new Error('The file is empty.');
+  return text[0] === '[' ? JSON.parse(text) : text.split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l));
+}
+
+function load(lines) {
+  start = lines.find(l => l.event === 'start') || null;
+  fetches = {};
+  lines.filter(l => !l.event || l.event === 'fetch').forEach(l => { fetches[l.url] = l; });
+  if (!lines.some(l => l.event === 'page')) throw new Error('This log has no page lines. It was written before the crawler logged each step; run the crawl again.');
+  // crawl() writes a page's external lines just before that page's own line,
+  // so hold each external step back until its parent page has been shown.
+  steps = [];
+  const waiting = {}, shown = new Set();
+  for (const l of lines) {
+    if (l.event === 'external') {
+      if (shown.has(l.parent)) steps.push(l); else (waiting[l.parent] ||= []).push(l);
+    } else if (l.event === 'page') {
+      steps.push(l); shown.add(l.url);
+      if (waiting[l.url]) { steps.push(...waiting[l.url]); delete waiting[l.url]; }
+    }
+  }
+  Object.values(waiting).forEach(list => steps.push(...list));
+  layout();
+  pause();
+  current = 0;
+  $('slider').max = steps.length - 1;
+  $('msg').textContent = '';
+  render();
+}
+
+// Each page goes one column right of its parent; inside a column, in the order found.
+function layout() {
+  nodes = {}; edges = [];
+  manySites = new Set(steps.filter(s => s.event === 'page').map(s => site(s.url))).size > 1;
+  const rows = [], drawn = new Set();
+  steps.forEach((s, i) => {
+    const parent = s.parent ? nodes[s.parent] : null;
+    const kind = s.event === 'external' ? 'external' : (s.type || (s.status === 200 ? 'text' : 'broken'));
+    if (!nodes[s.url]) {
+      const depth = parent ? parent.depth + 1 : 0;
+      rows[depth] = (rows[depth] || 0) + 1;
+      nodes[s.url] = {x: PAD + depth * COL_W, row: rows[depth] - 1, depth, kind, step: i};
+    }
+    const edge = s.parent + ' ' + s.url;
+    if (parent && !drawn.has(edge)) {
+      drawn.add(edge);
+      edges.push({from: s.parent, to: s.url, step: i, dashed: kind === 'external'});
+    }
+  });
+  const depths = rows.length, tallest = Math.max(...rows.map(n => n || 0), 1);
+  rowH = Math.min(24, MAX_H / tallest);
+  R = Math.max(2, Math.min(7, rowH * 0.4));
+  Object.values(nodes).forEach(n => { n.y = PAD + n.row * rowH; });
+  const cv = $('cv');
+  cv.dataset.w = Math.max(PAD * 2 + (depths - 1) * COL_W + 150, 300);
+  cv.dataset.h = PAD * 2 + (tallest - 1) * rowH + 10;
+}
+
+// ---------- drawing ----------
+function render() {
+  drawGraph();
+  drawCards();
+  $('slider').value = current;
+  $('stepNo').textContent = `Step ${steps.length ? current + 1 : 0} / ${steps.length}`;
+  $('back').disabled = current <= 0;
+  $('next').disabled = current >= steps.length - 1;
+  const shown = Object.values(nodes).filter(n => n.step <= current);
+  const others = shown.filter(n => n.kind === 'external').length;
+  $('graphTitle').textContent = `Pages so far: ${shown.length - others}` + (others ? ` \u00b7 other sites: ${others}` : '');
+}
+
+function drawGraph() {
+  const cv = $('cv'), d = window.devicePixelRatio || 1;
+  const W = +cv.dataset.w || 300, H = +cv.dataset.h || 200;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  cv.width = W * d; cv.height = H * d;
+  const g = cv.getContext('2d');
+  g.scale(d, d);
+  const colour = {text: css('--text'), product: css('--product'), broken: css('--broken'), external: css('--ext')};
+
+  g.lineWidth = 1;
+  for (const e of edges) {
+    if (e.step > current) continue;
+    const a = nodes[e.from], b = nodes[e.to];
+    g.strokeStyle = css('--line');
+    g.setLineDash(e.dashed ? [4, 4] : []);
+    g.beginPath(); g.moveTo(a.x + R, a.y);
+    const mx = (a.x + b.x) / 2;
+    g.bezierCurveTo(mx, a.y, mx, b.y, b.x - R, b.y);
+    g.stroke();
+  }
+  g.setLineDash([]);
+
+  for (const [url, n] of Object.entries(nodes)) {
+    if (n.step > current) continue;
+    g.beginPath(); g.arc(n.x, n.y, R, 0, 2 * Math.PI);
+    if (n.kind === 'external') {
+      g.setLineDash([3, 3]); g.strokeStyle = colour.external; g.lineWidth = 2; g.stroke(); g.setLineDash([]);
+    } else {
+      g.fillStyle = colour[n.kind] || colour.text; g.fill();
+    }
+  }
+
+  const s = steps[current], n = s && nodes[s.url];
+  if (n) {
+    g.beginPath(); g.arc(n.x, n.y, R + 4, 0, 2 * Math.PI);
+    g.strokeStyle = css('--cur'); g.lineWidth = 3; g.stroke();
+    g.fillStyle = css('--fg'); g.font = '600 12px system-ui,sans-serif';
+    const label = (manySites ? site(s.url) + ': ' : '') + (s.title || path(s.url)).slice(0, 40);
+    g.fillText(label, n.x + R + 8, n.y - 9);
+    $('graphBox').scrollTo({left: n.x - 120, top: n.y - 120, behavior: 'auto'});
+  }
+}
+
+function card(no, name, rows, on) {
+  const body = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd title="${esc(v)}">${v === undefined ? '&ndash;' : esc(v)}</dd>`).join('');
+  return `<div class="card${on ? ' on' : ''}"><h3>${no} ${esc(name)}</h3><dl>${body}</dl></div>`;
+}
+
+function drawCards() {
+  const s = steps[current];
+  if (!s) { $('cards').innerHTML = ''; return; }
+  const page = s.event === 'page', f = fetches[s.url] || {};
+  const saved = s.saved ? Object.entries(s.saved).map(([k, v]) => `${k} ${v}`).join(', ') : 'nothing';
+  const last = lastCounts(current), done = current === steps.length - 1;
+  const out = [
+    card(1, 'Settings', [['start', short(start?.start) || start?.start], ['workers', start?.workers],
+                         ['max pages', start?.max_pages], ['delay', start?.delay === undefined ? undefined : start.delay + ' s']]),
+    card(2, 'Fetch', page ? [['page', short(s.url)], ['status', s.status], ['time', f.ms === undefined ? undefined : f.ms + ' ms']]
+                          : [['page', s.url], ['status', 'not fetched: another site']], true),
+    card(3, 'Parsers', page ? [['title', s.title ?? 'none'], ['links found', s.links]]
+                            : [['link', s.url], ['found on', short(s.parent)]], page && s.status === 200),
+    card(4, 'Crawler', page ? [['worker', f.worker], ['found on', s.parent ? short(s.parent) : 'start page'],
+                               ['new in queue', s.new_links], ['waiting', s.queue]]
+                            : [['action', 'counted as external, not queued']], page),
+    card(5, 'Database', page ? [['saved', saved]] : [['saved', 'nothing for this step']], page),
+    card(6, done ? 'Results: final totals' : 'Results: running totals',
+         [['pages', last?.pages], ['external', last?.external], ['broken', last?.broken]]
+           .concat(Object.entries(last || {}).filter(([k]) => !['pages', 'external', 'broken'].includes(k)))   // blocked, disallowed, ...
+           .concat(done && totals ? [['totals.json', compareTotals(last)]] : []), done),
+  ];
+  $('cards').innerHTML = out.join('');
+}
+
+// External steps have no counts of their own: use the latest page step at or before i.
+function lastCounts(i) {
+  for (; i >= 0; i--) if (steps[i].counts) return steps[i].counts;
+  return null;
+}
+
+function compareTotals(counts) {
+  if (!counts) return 'no counts in the log';
+  const keys = ['pages', 'external', 'broken'];
+  const bad = keys.filter(k => totals[k] !== counts[k]);
+  return bad.length ? 'differs: ' + bad.map(k => `${k} ${totals[k]}`).join(', ') : 'matches';
+}
+
+// ---------- playback ----------
+function stepTo(i) { current = Math.max(0, Math.min(steps.length - 1, i)); render(); }
+function play() {
+  if (!steps.length) return;
+  if (current >= steps.length - 1) current = 0;
+  clearInterval(timer);
+  timer = setInterval(() => { if (current >= steps.length - 1) pause(); else stepTo(current + 1); }, 800 / +$('speed').value);
+  $('play').textContent = 'Pause';
+}
+function pause() { clearInterval(timer); timer = null; $('play').textContent = 'Play'; }
+
+// ---------- a built-in demo: a small made-up site, crawled breadth first ----------
+function demoLog() {
+  const site = 'http://books.example/', out = [];
+  const pages = {'index.html': ['cat/poetry.html', 'cat/travel.html', 'cat/history.html', 'https://other.example/about']};
+  ['poetry', 'travel', 'history'].forEach((c, ci) => {
+    pages[`cat/${c}.html`] = ['index.html'];
+    for (let b = 1; b <= 4; b++) {
+      const book = `book/${c}-${b}.html`;
+      pages[`cat/${c}.html`].push(book);
+      pages[book] = ['index.html', `cat/${c}.html`];
+      if (ci === 1 && b === 4) pages[book].push('book/missing.html');
+    }
+  });
+  const counts = {pages: 0, external: 0, broken: 0}, seen = new Set(['index.html']), queue = ['index.html'];
+  const parent = {'index.html': null};
+  let t = 0, w = 0;
+  out.push({event: 'start', t: 0, start: site + 'index.html', workers: 4, max_pages: 2000, delay: 0.2});
+  while (queue.length) {
+    const p = queue.shift(), ok = p in pages, links = ok ? pages[p] : [];
+    t += 0.3; w = w % 4 + 1;
+    out.push({event: 'fetch', t, worker: w, url: site + p, status: ok ? 200 : 404, ms: 240 + (p.length * 37) % 300});
+    let fresh = 0, saved = {page: 1};
+    if (ok) { counts.pages++; saved.title = 1; saved.text = 1; } else counts.broken++;
+    const ext = [];
+    for (const l of links) {
+      if (l.startsWith('https://')) { counts.external++; ext.push(l); }
+      if (!seen.has(l)) {
+        seen.add(l); saved.link = (saved.link || 0) + 1;
+        if (!l.startsWith('https://')) { queue.push(l); parent[l] = p; fresh++; }
+      }
+    }
+    ext.forEach(l => out.push({event: 'external', t, url: l, parent: site + p}));
+    out.push({event: 'page', t, url: site + p, parent: parent[p] ? site + parent[p] : null, status: ok ? 200 : 404,
+              type: ok ? 'text' : 'broken', title: ok ? p.replace(/\.html$/, '').replace(/.*\//, '') : null,
+              links: links.length, new_links: fresh, queue: queue.length, saved, counts: {...counts}});
+  }
+  return out;
+}
+
+// ---------- wiring ----------
+$('play').onclick = () => timer ? pause() : play();
+$('back').onclick = () => { pause(); stepTo(current - 1); };
+$('next').onclick = () => { pause(); stepTo(current + 1); };
+$('restart').onclick = () => { pause(); stepTo(0); };
+$('speed').onchange = () => { if (timer) play(); };
+$('slider').oninput = e => { pause(); stepTo(+e.target.value); };
+$('demo').onclick = () => { totals = null; load(demoLog()); };
+$('logFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { totals = null; load(parse(await f.text())); }
+  catch (x) { $('msg').className = ''; $('msg').textContent = 'Could not read that log: ' + (x.message || x); }
+  e.target.value = '';
+};
+$('totalsFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { totals = JSON.parse(await f.text()); render(); $('msg').className = 'info'; $('msg').textContent = 'Loaded totals.json: go to the last step to compare.'; }
+  catch (x) { $('msg').className = ''; $('msg').textContent = 'Could not read that totals.json.'; }
+  e.target.value = '';
+};
+$('cv').onclick = e => {   // click a circle to jump to its step
+  const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const hit = Object.values(nodes).find(n => n.step <= current && Math.hypot(n.x - x, n.y - y) <= R + 3);
+  if (hit) { pause(); stepTo(hit.step); }
+};
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+  if (e.key === ' ') { e.preventDefault(); timer ? pause() : play(); }
+  else if (e.key === 'ArrowRight') { pause(); stepTo(current + 1); }
+  else if (e.key === 'ArrowLeft') { pause(); stepTo(current - 1); }
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+load(demoLog());
+</script>
 </body>
 </html>
