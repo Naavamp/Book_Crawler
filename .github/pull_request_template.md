@@ -1,3 +1,7 @@
+Closes #
+<!-- Put the issue number after the #. Merging this pull request then closes that issue.
+     If this is only part of the work, change "Closes" to "Part of". No issue? Delete the line. -->
+
 **What this changes**
 
 
