@@ -1,9 +1,6 @@
 import json
 import re
-from itertools import product
-
 from bs4 import BeautifulSoup
-from unicodedata import category
 
 
 def get_schema_type(soup):
@@ -63,8 +60,8 @@ class ProductExtractor:
     @classmethod
     def can_handle(cls, soup, url):
         # check for Schema.org
-        schema_type = get_schema_type(soup).lower()
-        if schema_type and schema_type == "product":
+        schema_type = get_schema_type(soup)
+        if schema_type and schema_type.lower() == "product":
             return True
 
         # search for a single product page on books.toscrape.com
@@ -139,7 +136,7 @@ class ProductExtractor:
                 og_availability = soup.find("meta", property="og:availability")
                 if og_availability:
                     avail_text = og_availability.get("content", "")
-                    if "instock" in avail_text.lower:
+                    if "instock" in avail_text.lower():
                         product["in_stock"] = True
 
                 og_genre = soup.find("meta", property="og:genre")
@@ -157,8 +154,8 @@ class QuoteExtractor:
     @classmethod
     def can_handle(cls, soup, url):
         # check if it has a Creative Work tag
-        schema_type = get_schema_type(soup).lower()
-        if schema_type and schema_type == "creativework":
+        schema_type = get_schema_type(soup)
+        if schema_type and schema_type.lower() == "creativework":
             return True
 
         # check if its a quote
