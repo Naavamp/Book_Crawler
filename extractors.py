@@ -1,5 +1,7 @@
 import json
 import re
+from itertools import product
+
 from bs4 import BeautifulSoup
 from unicodedata import category
 
@@ -61,7 +63,8 @@ class ProductExtractor:
     @classmethod
     def can_handle(cls, soup, url):
         # check for Schema.org
-        if get_schema_type(soup) == "Product":
+        schema_type = get_schema_type(soup).lower()
+        if schema_type and schema_type == "product":
             return True
 
         # search for a single product page on books.toscrape.com
@@ -75,26 +78,87 @@ class ProductExtractor:
         return False
 
     def extract(self, soup, url):
-        name = ""
-        price = None
-        in_stock = False
-        category = ""
-
-        return {
-            "name": name,
-            "price": price,          # float
-            "in_stock": in_stock,    # bool
-            "category": category,    # str
+        product = {
+            "name": "",
+            "price": None,
+            "in_stock": False,
+            "category": "",
             "url": url
         }
 
+        # Parsing Schema.org JSON
+        for script in soup.find_all("script", type="application/ld+json"):
+            try:
+                data = json.loads(script.string or "")
+            except json.JSONDecodeError:
+                continue
+
+            if isinstance(data, dict) and str(data.get("@type", "")).lower() == "product":
+                product["name"] = data.get("name", "")
+                product["category"] = data.get("category", "")
+
+                offers = data.get("offers", {})
+                if isinstance(offers, dict):
+                    product["price"] = parse_price(offers.get("price"))
+                    availability = str(offers.get("availability", ""))
+                    if "instock" in availability.lower():
+                        product["in_stock"] = True
+                return product
+
+        # Parsing books.toscrape.com
+        if soup.select_one("article.product_page"):
+            name_html = soup.select_one("div.product_main h1")
+            if name_html:
+                product["name"] = name_html.get_text(strip=True)
+
+            price_html = soup.select_one("p.price_color")
+            if price_html:
+                product["price"] = parse_price(price_html.get_text(strip=True))
+
+            stock_html = soup.select_one("p.instock.availability")
+            if stock_html:
+                stock_text = stock_html.get_text(strip=True)
+                if "in stock" in stock_text.lower():
+                    product["in_stock"] = True
+
+            # parses the navigation trail of a book that appears on every book page
+            # ex: Home > Books > Poetry > A Light in the Attic
+            breadcrumb_links = soup.select("ul.breadcrumb li a")
+            if len(breadcrumb_links) >= 3:
+                product["category"] = breadcrumb_links[2].get_text(strip=True)
+
+        else:
+            og_price = soup.find("meta", property="og:price")
+            if og_price and og_price.get("content", "").strip():
+                name_html = soup.select_one("h2.title")
+                if name_html:
+                    product["name"] = name_html.get_text(strip=True)
+
+                product["price"] = parse_price(og_price.get("content"))
+
+                og_availability = soup.find("meta", property="og:availability")
+                if og_availability:
+                    avail_text = og_availability.get("content", "")
+                    if "instock" in avail_text.lower:
+                        product["in_stock"] = True
+
+                og_genre = soup.find("meta", property="og:genre")
+                if og_genre:
+                    genre_text = og_genre.get("content", "")
+                    genre_text = genre_text.strip("[]").replace("'", "").replace('"', "")
+                    if genre_text:
+                        product["category"] = genre_text.split(",")[0].strip()
+
+
+        return product
 #----------------------------------------
 
 class QuoteExtractor:
     @classmethod
     def can_handle(cls, soup, url):
         # check if it has a Creative Work tag
-        if get_schema_type(soup) == "CreativeWork":
+        schema_type = get_schema_type(soup).lower()
+        if schema_type and schema_type == "creativework":
             return True
 
         # check if its a quote
