@@ -76,6 +76,7 @@ DB_METHODS = {
     "save_link": ["self", "from_url", "to_url"],
     "save_product": ["self", "product"],
     "commit": ["self"],
+    "get_products" : ["self"]
 }
 
 

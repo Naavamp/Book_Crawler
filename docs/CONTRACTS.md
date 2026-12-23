@@ -71,6 +71,7 @@ These methods are part of the contract:
 | `build_search_index()` | C writes, A reviews | adds the `tsvector` column and GIN index if missing, and saves |
 | `search_pages(query, limit)` | C writes, A reviews | list of `(url, title, score, preview)`, best first |
 | `suggest_titles(prefix, limit)` | C writes, A reviews | list of page titles |
+| `get_products(self)` | A | Returns all saved products as a list of product dictionaries (see the product shape above). Order is unspecified; Team B sorts by price. |
 
 | Table | Columns |
 | --- | --- |
