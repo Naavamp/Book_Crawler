@@ -82,6 +82,9 @@ class ProductExtractor(BaseExtractor):
         if soup.select_one("article.product_page"):
             return True
 
+        if soup.select_one("div.product-wrapper h4.price"):
+            return True
+
         # search for a single product page on sandbox.oxylabs.io (and nonempty content)
         og_price = soup.find("meta", property="og:price")
         if og_price and og_price.get("content", "").strip():
@@ -112,8 +115,16 @@ class ProductExtractor(BaseExtractor):
                 product["category"] = data.get("category", "")
 
                 offers = data.get("offers", {})
+                if isinstance(offers, list) and len(offers) > 0:
+                    offers = offers[0]
+
                 if isinstance(offers, dict):
-                    product["price"] = parse_price(offers.get("price"))
+                    # Handle both single Offer ("price") and AggregateOffer ("lowPrice")
+                    raw_price = offers.get("price")
+                    if raw_price is None:
+                        raw_price = offers.get("lowPrice")
+                    product["price"] = parse_price(raw_price)
+
                     availability = str(offers.get("availability", ""))
                     if "instock" in availability.lower():
                         product["in_stock"] = True
@@ -140,6 +151,18 @@ class ProductExtractor(BaseExtractor):
             breadcrumb_links = soup.select("ul.breadcrumb li a")
             if len(breadcrumb_links) >= 3:
                 product["category"] = breadcrumb_links[2].get_text(strip=True)
+
+        elif soup.select_one("div.product-wrapper h4.price"):
+            name_html = soup.select_one("div.product-wrapper h4.title")
+            if name_html:
+                product["name"] = name_html.get_text(strip=True)
+
+            price_html = soup.select_one("div.product-wrapper h4.price")
+            if price_html:
+                product["price"] = parse_price(price_html.get_text(strip=True))
+
+            # Static test pages don't show out-of-stock flags, so default to True
+            product["in_stock"] = True
 
         else:
             og_price = soup.find("meta", property="og:price")
@@ -232,3 +255,9 @@ def make_extractor(html, url):
         if cls.can_handle(soup, url):
             return cls(soup, url)
     return TextExtractor(soup, url)
+
+def read_product(html, url):
+    extractor = make_extractor(html, url)
+    if extractor.kind != "product":
+        return None
+    return extractor.extract()
