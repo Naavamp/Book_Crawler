@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Approved sites only; obey robots.txt; the class User-Agent; at least 1 second between requests to one site; at most 300 pages a crawl (FINAL_PROJECT.md "Which sites you may crawl").
+- Approved sites only; obey robots.txt; the class User-Agent; follow links between approved sites, never to any other site; at least 1 second between requests to one site; at most 2,000 pages a crawl, across all sites (FINAL_PROJECT.md "Which sites you may crawl").
 - Never change a contract signature without updating `docs/CONTRACTS.md` in the same pull request.
 - `tests/test_contract.py` passes after every pull request.
 - Every choice the instructions ask for goes in `docs/DECISIONS.md`.
@@ -45,9 +45,9 @@
 
 **Files:** Modify `settings.py` (lines 14–15), `fetch.py`, `crawler.py`. Test: `tests/test_crawler_rules.py`.
 
-- [ ] **Step 1:** Write `test_stops_at_max_pages` (fake site of 400 pages; assert `counts["pages"] == 300`), `test_robots_disallowed_not_fetched`, and `test_user_agent_sent`.
+- [ ] **Step 1:** Write `test_stops_at_max_pages` (fake site of 30 pages with `max_pages` set to 20 for the test; assert `counts["pages"] == 20`), `test_follows_links_to_approved_site`, `test_does_not_follow_unapproved_site`, `test_robots_disallowed_not_fetched`, and `test_user_agent_sent`.
 - [ ] **Step 2:** Run; expected FAIL.
-- [ ] **Step 3:** Set `delay = 1`, `max_pages = 300`; stop in `crawl()` when `counts["pages"] >= max_pages`; check robots.txt with `urllib.robotparser` and send the class User-Agent in `fetch.py`.
+- [ ] **Step 3:** Set `delay = 1`, keep `max_pages = 2000`; stop in `crawl()` when `counts["pages"] >= max_pages`; check robots.txt with `urllib.robotparser` and send the class User-Agent in `fetch.py`.
 - [ ] **Step 4:** Run; expected PASS. Commit.
 
 ### Task A3: GeneralDB never drops data
