@@ -5,6 +5,7 @@
 import requests
 import time
 import os
+import threading
 
 from settings import CrawlSettings
 from urllib.parse import urlparse
@@ -15,99 +16,198 @@ from blocklist import is_approved, is_blocked
 
 class HttpFetcher:
     robots_cache = {}
+    site_locks = {}
+    locks_guard = threading.Lock()
+    stopped_sites = set()
+
+    def get_site_lock(self, url):
+        hostname = urlparse(url).hostname
+
+        with self.locks_guard:
+            if hostname not in self.site_locks:
+                self.site_locks[hostname] = threading.RLock()
+
+            return self.site_locks[hostname]
+
+    def _request(self, url, delay=None, robots=False):
+        """Internal request method used for approved pages and robots.txt."""
+
+        if not is_approved(url) or is_blocked(url):
+            raise requests.RequestException("Blocked URL")
+
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+
+        if robots:
+            request_url = f"{parsed.scheme}://{parsed.netloc}/robots.txt"
+        else:
+            request_url = url
+
+        # Always wait at least one second between requests.
+        delay = max(1.0, CrawlSettings().delay, delay or 0)
+
+        with self.get_site_lock(url):
+            if hostname in self.stopped_sites:
+                raise requests.RequestException("Website paused")
+
+            time.sleep(delay)
+
+            response = requests.get(
+                request_url,
+                headers={"User-Agent": CrawlSettings().user_agent},
+                timeout=10,
+                allow_redirects=False
+            )
+
+            # Stop requesting pages when the website asks us to slow down.
+            headers = getattr(response, "headers", {})
+
+            if (
+                    response.status_code in (429, 503)
+                    or headers.get("Retry-After") is not None
+            ):
+                self.stopped_sites.add(hostname)
+
+            return response
+
+    def request_page(self, url, delay=None):
+        """Checks website restrictions before requesting a page."""
+
+        if not is_approved(url) or is_blocked(url):
+            raise requests.RequestException("Blocked URL")
+
+        with self.get_site_lock(url):
+            if not self.is_allowed(url):
+                raise requests.RequestException("Blocked by robots.txt")
+
+            parsed = urlparse(url)
+            base_url = f"{parsed.scheme}://{parsed.netloc}"
+            parser = self.robots_cache[base_url]
+            user_agent = CrawlSettings().user_agent
+
+            delay = max(1.0, CrawlSettings().delay, delay or 0)
+
+            crawl_delay = parser.crawl_delay(user_agent)
+
+            if crawl_delay is not None:
+                delay = max(delay, crawl_delay)
+
+            rate = parser.request_rate(user_agent)
+
+            if rate is not None and rate.requests > 0:
+                delay = max(
+                    delay,
+                    rate.seconds / rate.requests
+                )
+
+            return self._request(url, delay)
 
     def is_allowed(self, url):
         if not is_approved(url) or is_blocked(url):
             return False
 
         parsed = urlparse(url)
+        hostname = parsed.hostname
         base_url = f"{parsed.scheme}://{parsed.netloc}"
-        robots_url = base_url + "/robots.txt"
         user_agent = CrawlSettings().user_agent
 
-        if base_url in self.robots_cache:
-            return self.robots_cache[base_url].can_fetch(user_agent, url)
+        with self.get_site_lock(url):
 
-        try:
-            time.sleep(CrawlSettings().delay)
-            response = requests.get(
-                robots_url,
-                headers={"User-Agent": user_agent},
-                timeout=10,
-                allow_redirects=False
-            )
-        except requests.RequestException:
-            return False
+            if hostname in self.stopped_sites:
+                return False
 
-        parser = RobotFileParser()
+            if base_url in self.robots_cache:
+                parser = self.robots_cache[base_url]
 
-        if response.status_code == 200:
-            parser.parse(response.text.splitlines())
-        elif response.status_code == 404:
-            parser.parse(["User-agent: *", "Disallow:"])
-        else:
-            return False
+                if parser is None:
+                    return False
 
-        self.robots_cache[base_url] = parser
-        return parser.can_fetch(user_agent, url)
+                return parser.can_fetch(user_agent, url)
+
+            try:
+                response = self._request(url, robots=True)
+
+            except requests.RequestException:
+                self.robots_cache[base_url] = None
+                return False
+
+            if hostname in self.stopped_sites:
+                self.robots_cache[base_url] = None
+                return False
+
+            parser = RobotFileParser()
+
+            if response.status_code == 200:
+                lines = response.text.splitlines()
+
+                # Be conservative with robots rules that Python's
+                # built-in parser may not interpret correctly.
+                for line in lines:
+                    rule = line.split("#", 1)[0].strip()
+                    name, separator, value = rule.partition(":")
+                    name = name.strip().lower()
+                    value = value.strip()
+
+                    if name in ("allow", "disallow"):
+                        if "*" in value or "$" in value:
+                            self.robots_cache[base_url] = None
+                            return False
+
+                    if name == "crawl-delay":
+                        if not value.isdigit():
+                            self.robots_cache[base_url] = None
+                            return False
+
+                parser.parse(lines)
+
+            elif response.status_code == 404:
+                parser.parse(["User-agent: *", "Disallow:"])
+
+            else:
+                self.robots_cache[base_url] = None
+                return False
+
+            self.robots_cache[base_url] = parser
+
+            return parser.can_fetch(user_agent, url)
 
     def fetch(self, url):
-        """Returns (status, html).
-        Checks robots.txt before requesting a page.
-        Waits before making a request and sends the class user agent.
-        Returns (0, None) if the website does not respond.
-        """
+        """Returns (status, html) after checking crawling rules."""
 
-        if not self.is_allowed(url):
+        if not is_approved(url) or is_blocked(url):
             return 403, None
 
-        time.sleep(CrawlSettings().delay)
-        urls = [url]
+        with self.get_site_lock(url):
 
-        last_status = 0
-        last_error = None
+            if not self.is_allowed(url):
+                return 403, None
 
-        for candidate in urls:
             try:
-                page = requests.get(
-                    candidate,
-                    headers={"User-Agent": CrawlSettings().user_agent},
-                    timeout=10,
-                    allow_redirects=False
-                )
+                page = self.request_page(url)
+
             except requests.RequestException as error:
-                last_error = error
-                continue
+                print(f"Unable to get page: {error}")
+                return 0, None
 
-            last_status = page.status_code
-
-            if last_status == 200:
+            if page.status_code == 200:
                 page.encoding = "utf-8"
-                return last_status, page.text
+                return 200, page.text
 
-        if last_error is not None and last_status == 0:
-            print(f"Unable to get page: {last_error}")
-
-        return last_status, None
+            return page.status_code, None
 
 
 class FileFetcher:
-    """Reads a saved page from disk, for testing without the network."""
+    """Reads saved pages from disk for offline testing."""
 
     def fetch(self, url):
-        """Returns (200, html) for an existing file,
-        or (404, None) if the file does not exist.
-        """
-
         try:
             path = url2pathname(urlparse(url).path)
 
             if os.path.exists(path):
                 with open(path, encoding="utf-8") as f:
-                    html = f.read()
-                    return 200, html
-            else:
-                return 404, None
+                    return 200, f.read()
 
-        except:
+            return 404, None
+
+        except (OSError, ValueError):
             return 404, None

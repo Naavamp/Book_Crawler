@@ -60,9 +60,11 @@ class TestHttpFetcher(unittest.TestCase):
 
     def setUp(self):
         HttpFetcher.robots_cache.clear()
+        HttpFetcher.stopped_sites.clear()
 
     def tearDown(self):
         HttpFetcher.robots_cache.clear()
+        HttpFetcher.stopped_sites.clear()
 
     def test_page_found(self):
         with mock.patch("fetch.time.sleep"), \
