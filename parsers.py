@@ -44,17 +44,49 @@ def find_links(html, url):
 
 
 def read_page(html, url):
-    """The page's title and visible text, as {"title", "text"}."""
-    page_info = {}
+    """The page's cleaned title and visible text."""
     soup = BeautifulSoup(html, 'html.parser')
-    title = soup.title.get_text(strip=True) if soup.title else None
 
-    for tag in soup(["script", "style", "noscript"]):
+    title = soup.title.get_text(" ", strip=True) if soup.title else None
+
+    # Use site metadata to identify website branding.
+    site = soup.find("meta", property="og:site_name")
+    site_name = site.get("content", "").strip() if site else ""
+
+    if title:
+        title = " ".join(title.split())
+
+        # Remove known site branding from the end of a title.
+        site_names = [site_name, "Books to Scrape - Sandbox"]
+
+        for name in site_names:
+            if not name:
+                continue
+
+            for separator in (" | ", " - ", " – ", " — "):
+                suffix = separator + name
+
+                if title.casefold().endswith(suffix.casefold()):
+                    title = title[:-len(suffix)].strip()
+                    break
+
+    # Remove code and common page navigation elements.
+    for tag in soup.select(
+        "script, style, noscript, nav, aside, footer, "
+        "[role='navigation'], [role='complementary'], "
+        "[role='banner'], [role='contentinfo'], "
+        ".sidebar, #sidebar, .side_categories, "
+        ".navbar, .breadcrumb, .breadcrumbs, "
+        ".pagination, .pager"
+    ):
         tag.decompose()
+
+    # Remove site headers while preserving article headers.
+    for tag in soup.find_all("header"):
+        if not tag.find_parent(["article", "main", "section"]):
+            tag.decompose()
 
     body = soup.body or soup
     text = body.get_text(" ", strip=True)
 
-    page_info["title"] = title
-    page_info["text"] = text
-    return page_info
+    return {"title": title, "text": text}
