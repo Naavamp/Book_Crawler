@@ -59,18 +59,18 @@ The database class is `GeneralDB` in `general_database.py`.
 
 These methods are part of the contract:
 
-| Method | Owner | What it does |
-| --- | --- | --- |
-| `GeneralDB(address)` | A | connects, and creates any table that is missing. It never drops a table or deletes rows. |
-| `save_page(url, status, title, text)` | A | saves one row in `pages`, or updates the row if the url is already saved |
-| `save_title(title)` | A | saves a page title (`crawler.py` calls it for each page that has one) |
-| `save_text(text)` | A | saves a page's text (`crawler.py` calls it for each page that has text) |
-| `save_link(from_url, to_url)` | A | saves one row in `links`, every time a link is found |
-| `save_product(product)` | B | saves one product dict in `products`, once per product |
-| `commit()` | A | saves the changes |
-| `build_search_index()` | C writes, A reviews | adds the `tsvector` column and GIN index if missing, and saves |
-| `search_pages(query, limit)` | C writes, A reviews | list of `(url, title, score, preview)`, best first |
-| `suggest_titles(prefix, limit)` | C writes, A reviews | list of page titles |
+| Method | Owner | What it does                                                                                 |
+| --- | --- |----------------------------------------------------------------------------------------------|
+| `GeneralDB(address)` | A | connects, and creates any table that is missing. It never drops a table or deletes rows.     |
+| `save_page(url, status, title, text)` | A | saves one row in `pages`, or updates the row if the url is already saved                     |
+| `save_title(title)` | A | saves a page title (`crawler.py` calls it for each page that has one)                        |
+| `save_text(text)` | A | saves a page's text (`crawler.py` calls it for each page that has text)                      |
+| `save_link(from_url, to_url)` | A | saves one row in `links`, every time a link is found                                         |
+| `save_product(product)` | B | saves one product dict in `products`, once per product                                       |
+| `commit()` | A | saves the changes                                                                            |
+| `build_search_index()` | C writes, A reviews | adds the `tsvector` column and GIN index if missing, and saves                               |
+| `search_pages(query, limit)` | C writes, A reviews | list of dicts `{"url": url, "title": title, "score": score, "preview": preview}`, best first |
+| `suggest_titles(prefix, limit)` | C writes, A reviews | list of page titles                                                                          |
 
 | Table | Columns |
 | --- | --- |
