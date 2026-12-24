@@ -73,8 +73,31 @@ def read_product(html, url):
 def find_products(db, low, high):
     """The products priced from low to high (both included), cheapest first.
 
-    STUB: filters the made-up products. Team B replaces this with a list sorted
-    by price and a binary search, using the products in the database.
+    Products are sorted by price before binary search because get_products()
+    does not guarantee their order.
     """
-    found = [p for p in FAKE_PRODUCTS if low <= p["price"] <= high]
-    return sorted(found, key=lambda p: p["price"])
+    products = sorted(db.get_products(), key=lambda product: product["price"])
+    start = binary_search_left(products, low)
+    end = binary_search_right(products, high)
+    return products[start:end]
+
+def binary_search_left(items, target):
+    lo, hi = 0, len(items)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if items[mid]["price"] < target:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+
+def binary_search_right(items, target):
+    lo, hi = 0, len(items)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if items[mid]["price"] <= target:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+
