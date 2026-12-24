@@ -2,7 +2,7 @@
 
 ## What you are building
 
-The class builds one small search engine together. It crawls a website, saves every page and link in the database, recognizes product pages and pulls out their details, and lets you type words and get back the best pages in order. You start from the crawler the class already built, written in Python.
+The class builds one general crawl and search engine together. It crawls many pages, following links from one approved site to another, saves every page and link in one database, recognizes product pages and pulls out their details, and lets you type words and get back the best pages in order. You start from the crawler the class already built, written in Python.
 
 The work is split into three parts. Each team of two owns one part.
 
@@ -14,7 +14,7 @@ The work is split into three parts. Each team of two owns one part.
 
 This is how a search gets answered once all three parts are done:
 
-1. Team A's crawler visits the site and saves every page and link.
+1. Team A's crawler goes from page to page and from site to site, and saves every page and link. Pages from earlier crawls stay.
 2. Team B's extractors work out what kind of page each one is (a product, a job posting, a quote or a plain page) and save its details.
 3. Team C's full-text index records which words are on which pages.
 4. Someone types words into Team A's search screen.
@@ -65,12 +65,12 @@ The folder `tests/pages` holds the saved test pages. The class adds the rest (pr
 
 ### Which sites you may crawl
 
-Crawl only these sites, one site per crawl, and never follow links to another site:
+Crawl only these sites. One crawl can cover many of them: it follows links from page to page and from one approved site to another. A link to a site that is not on this list is saved but never followed:
 
 - books.toscrape.com and quotes.toscrape.com
 - web-scraping.dev and scrapeme.live (their product pages carry schema.org data as JSON-LD)
 - en.wikipedia.org, article pages only (each carries a schema.org `Article` as JSON-LD). Read these warnings first:
-  - It is a real site that real people use, not a practice sandbox. Keep the page limit at 300 or lower and never run more than one crawl at a time.
+  - It is a real site that real people use, not a practice sandbox. Never run more than one crawl at a time.
   - Follow only `/wiki/` article links. Skip pages whose names start with `Special:`, `Talk:`, `User:`, `File:` or `Wikipedia:`, and the edit and history pages.
   - Wikipedia blocks programs that send no clear user agent. Send one that names the class project and says what it is for.
   - The articles are written by anyone and are not filtered for the class. Keep the title blocklist on.
@@ -78,16 +78,18 @@ Crawl only these sites, one site per crawl, and never follow links to another si
 - realpython.github.io/fake-jobs
 - any other site the instructor approves first
 
-Every crawl follows the site's `robots.txt`, waits at least 1 second between requests, stops at the page limit (300 unless the instructor sets another), and sends a user agent that names the class project.
+Every crawl follows each site's own `robots.txt`, waits at least 1 second between requests to the same site, stops at the page limit (2,000 pages in total, across all sites, unless the instructor sets another), and sends a user agent that names the class project.
 
 ## Team A: crawler, link map and the screens
 
-Team A makes the class crawler work on any approved site, saves the full link map, and builds the screens that run the program.
+Team A makes the class crawler work across all the approved sites, saves the full link map, and builds the screens that run the program.
 
 ### Must do
 
-- The crawler works on any approved site named in the settings, and stays on that site.
-- It follows `robots.txt`, waits between requests, sends the class user agent, and stops at the page limit.
+- The crawler follows links from page to page and from one approved site to another. A link to a site that is not approved is saved and counted as external, but not followed.
+- A crawl can start from more than one address, because many of the approved sites do not link to each other.
+- Nothing in the crawler is written for one particular site. Changing or adding sites means changing only the settings.
+- It follows each site's `robots.txt`, waits between requests to the same site, sends the class user agent, and stops at the page limit.
 - One bad page never stops the crawl. A very long title, an odd character or a page that does not answer is logged, and the crawl goes on.
 - Every link is saved each time it is found, not only the first time. `top_linked` counts them.
 - Saved pages are kept between runs. Crawling a page again updates its row, so each url is in `pages` once.
@@ -114,7 +116,7 @@ The screens only call the contract functions. No searching, ranking or extractin
 
 ### In the demo
 
-- Run a crawl on an approved site and show the page limit stopping it.
+- Run a crawl that covers at least two approved sites, and show the page limit stopping it. Set a small limit for the demo.
 - Follow one search from the search box to Team C's code and back to the screen.
 
 ## Team B: page types and products
@@ -176,7 +178,7 @@ Team C builds search on Postgres full-text search: an index of which words are o
 
 ### Must do
 
-- **Test searches first.** Before building, write five searches on books.toscrape.com pages and the page you expect first for each. Keep them in the tests, and run them after every change to the ranking.
+- **Test searches first.** Before building, write five searches and the page you expect first for each. Use pages from at least two sites. Keep them in the tests, and run them after every change to the ranking.
 - **Words:** use Postgres's `english` text search, which drops very common words like "the" and treats "book" and "books" as the same word.
 - **The index:** a `tsvector` column on `pages`, made from the title and text, with a GIN index on it. A search does not read every page again.
 - **Searching:** a search for one word or several. A result contains all the words.
@@ -184,7 +186,8 @@ Team C builds search on Postgres full-text search: an index of which words are o
 - **Top results:** at most 10 by default.
 - **Preview:** `ts_headline` gives a short piece of text around the match.
 - **Autocomplete:** suggest page titles as the user types.
-- **One site:** a search covers the pages of one site.
+- **All sites:** a search covers every page in the database, from every site crawled.
+- **New pages:** pages saved by a later crawl can be searched too, without deleting the index and starting again.
 
 ### In the demo
 
@@ -199,7 +202,7 @@ Team C builds search on Postgres full-text search: an index of which words are o
 | --- | --- | --- |
 | 1 | Teams formed. The contract is in CONTRACTS.md. Teams B and C: `tests/test_contract.py` passes on their stubs. The class crawler runs from start to finish on one approved site. | [due] |
 | 2 | Each team's must-do work runs on the shared test pages and is merged. `tests/test_whole.py` passes. | [due] |
-| 3 | The whole program runs on one approved site, from crawl to the search screen. The extras you picked are done. | [due] |
+| 3 | The whole program runs on at least two approved sites, from crawl to the search screen, and one search finds pages from both. The extras you picked are done. | [due] |
 | 4 | The live demo. | [due] |
 
 ### The demo
