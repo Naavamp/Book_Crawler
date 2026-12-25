@@ -219,11 +219,65 @@ Then your team does the steps in its own "In the demo" section.
 
 | What | Who | Weight |
 | --- | --- | --- |
-| Your team's must-do work | team | [weight] |
-| Your team's picked extras | team | [weight] |
-| The whole program running from crawl to search | whole class | [weight] |
-| `docs/DECISIONS.md`, tests and reviewed pull requests | team | [weight] |
-| Your own demo | you | [weight] |
+| Your team's must-do work | team | 35% |
+| Your team's picked extras | team | 15% |
+| The whole program running from crawl to search | whole class | 15% |
+| `docs/DECISIONS.md`, tests and reviewed pull requests | team | 10% |
+| Your own demo | you | 25% |
+
+### Rubric
+
+Each row is scored out of 4, then multiplied by its weight. A 3 is a solid, complete piece of work. A 4 is for work that goes past that.
+
+**Your team's must-do work (35%)**
+
+| Score | What it looks like |
+| --- | --- |
+| 4 | Every must-do item in your team's section works on the test pages and on at least one approved site. The contract tests pass. Odd input (a broken page, a missing price, a word not in the index) is handled. The data structure your team is named for (queue and graph, factory and sorted list, hash map and heap) is used where the section says. |
+| 3 | Every must-do item works on the test pages. One small case fails on a real site. |
+| 2 | Most must-do items work. One is missing, or the named data structure is replaced by something simpler (for example, sorting everything instead of a heap or binary search). |
+| 1 | Some code runs, but most must-do items do not work. |
+| 0 | Nothing handed in, or the stubs are still in place. |
+
+**Your team's picked extras (15%)**
+
+| Score | What it looks like |
+| --- | --- |
+| 4 | The number of extras your section asks for, plus one more, all working and tested. |
+| 3 | The number your section asks for, working and tested. |
+| 2 | The number your section asks for, but one does not work or has no test. |
+| 1 | Fewer than your section asks for, or none of them works. |
+| 0 | None. |
+
+**The whole program running from crawl to search (15%, same score for the whole class)**
+
+| Score | What it looks like |
+| --- | --- |
+| 4 | On one approved site: crawl, save products, build the index, search from the screen and filter products by price, with no hand fixes in between. `tests/test_whole.py` passes on `main`. |
+| 3 | The same, with one step that has to be run by hand. |
+| 2 | Two parts work together, but not all three. |
+| 1 | Each part runs on its own only. |
+| 0 | It does not run. |
+
+**`docs/DECISIONS.md`, tests and reviewed pull requests (10%)**
+
+| Score | What it looks like |
+| --- | --- |
+| 4 | Every choice the instructions ask for is in DECISIONS.md with what else you considered and why. Every function your team owns has a test. Every pull request was reviewed by another team and says which contract functions it touches. |
+| 3 | One of those is thin: a decision without its reason, a function without a test, or a pull request without a real review. |
+| 2 | Two of those are thin. |
+| 1 | DECISIONS.md is nearly empty, or most work was merged without review. |
+| 0 | None of it. |
+
+**Your own demo (25%, your own grade)**
+
+| Score | What it looks like |
+| --- | --- |
+| 4 | You explain the code the instructor picks, line by line, and why it is written that way. You say what your change will do before you run it, and it does. You describe what each of the other two parts takes and gives back without notes. Your team's demo steps work. |
+| 3 | The same, with one small gap: a hint needed, or a guess about the result that is close but not exact. |
+| 2 | You can say what the code does but not why, or your change needs help to work. |
+| 1 | You cannot explain the code you were given. |
+| 0 | No demo. |
 
 ## AI
 
