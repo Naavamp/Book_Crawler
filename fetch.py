@@ -1,99 +1,213 @@
 ##Owner: ____
 ##handle breaking it down into diff threads and workers
 ## multiple processors
+
 import requests
 import time
+import os
+import threading
 
 from settings import CrawlSettings
-
 from urllib.parse import urlparse
 from urllib.request import url2pathname
-import os
-
-
-# What you're doing: given a url, get the page and give back (status, html).
-#   HttpFetcher gets it from the internet; FileFetcher reads a saved copy from disk.
-# One way to do it:
-#   1. Write FileFetcher first (no network, easier to test).
-#   2. Write HttpFetcher: wait, get the page, check the status, give back the html.
-#   3. Add the try/except for a site that doesn't answer.
-#
-# You're finished when:
-#   [ ] python -m unittest tests/test_part2_fetch.py -v  shows OK (1 skipped is fine)
-#   [ ] Optional, real site: set LIVE=1 and run it again; test_real_site passes
-#   [ ] Your name is on the first line of this file
-#   [ ] Your branch part-2-fetch has a pull request, reviewed by someone with another part
-#
-# Test this part:  python -m unittest tests/test_part2_fetch.py -v
+from urllib.robotparser import RobotFileParser
+from blocklist import is_approved, is_blocked
 
 
 class HttpFetcher:
-    def fetch(self, url):
-        """Returns (status, html). html is None when there is no page.
-        Wait CrawlSettings().delay seconds first. No answer at all: (0, None).
-        Set response.encoding = "utf-8" before response.text, or "£" comes out as "Â£".
-        Steps (look up each one):
-        1. At the top of the file: import time, import requests,
-           and from settings import CrawlSettings.
-           (Use "import requests", not "from requests import get" - the tests depend on it.)
-        2. time.sleep(seconds): wait CrawlSettings().delay seconds.
-        3. requests.get(url, timeout=10): gets the page and gives back a response.
-        4. response.status_code: the number (200, 404, ...).
-        5. Set response.encoding = "utf-8", then read response.text for the html.
-        6. If the status is not 200, give back (status, None).
-        7. try / except requests.RequestException: when the site doesn't answer
-           at all, give back (0, None) instead of crashing.
-        """
-        time.sleep(CrawlSettings().delay)
-        urls = [url]
-        parsed_url = urlparse(url)
-        if parsed_url.scheme == "http":
-            urls.append(parsed_url._replace(scheme="https").geturl())
-        elif parsed_url.scheme == "https":
-            urls.append(parsed_url._replace(scheme="http").geturl())
+    robots_cache = {}
+    site_locks = {}
+    locks_guard = threading.Lock()
+    stopped_sites = set()
 
-        last_status = 0
-        last_error = None
-        for candidate in urls:
+    def get_site_lock(self, url):
+        hostname = urlparse(url).hostname
+
+        with self.locks_guard:
+            if hostname not in self.site_locks:
+                self.site_locks[hostname] = threading.RLock()
+
+            return self.site_locks[hostname]
+
+    def _request(self, url, delay=None, robots=False):
+        """Internal request method used for approved pages and robots.txt."""
+
+        if not is_approved(url) or is_blocked(url):
+            raise requests.RequestException("Blocked URL")
+
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+
+        if robots:
+            request_url = f"{parsed.scheme}://{parsed.netloc}/robots.txt"
+        else:
+            request_url = url
+
+        # Always wait at least one second between requests.
+        delay = max(1.0, CrawlSettings().delay, delay or 0)
+
+        with self.get_site_lock(url):
+            if hostname in self.stopped_sites:
+                raise requests.RequestException("Website paused")
+
+            time.sleep(delay)
+
+            response = requests.get(
+                request_url,
+                headers={"User-Agent": CrawlSettings().user_agent},
+                timeout=10,
+                allow_redirects=False
+            )
+
+            # Stop requesting pages when the website asks us to slow down.
+            headers = getattr(response, "headers", {})
+
+            if (
+                    response.status_code in (429, 503)
+                    or headers.get("Retry-After") is not None
+            ):
+                self.stopped_sites.add(hostname)
+
+            return response
+
+    def request_page(self, url, delay=None):
+        """Checks website restrictions before requesting a page."""
+
+        if not is_approved(url) or is_blocked(url):
+            raise requests.RequestException("Blocked URL")
+
+        with self.get_site_lock(url):
+            if not self.is_allowed(url):
+                raise requests.RequestException("Blocked by robots.txt")
+
+            parsed = urlparse(url)
+            base_url = f"{parsed.scheme}://{parsed.netloc}"
+            parser = self.robots_cache[base_url]
+            user_agent = CrawlSettings().user_agent
+
+            delay = max(1.0, CrawlSettings().delay, delay or 0)
+
+            crawl_delay = parser.crawl_delay(user_agent)
+
+            if crawl_delay is not None:
+                delay = max(delay, crawl_delay)
+
+            rate = parser.request_rate(user_agent)
+
+            if rate is not None and rate.requests > 0:
+                delay = max(
+                    delay,
+                    rate.seconds / rate.requests
+                )
+
+            return self._request(url, delay)
+
+    def is_allowed(self, url):
+        if not is_approved(url) or is_blocked(url):
+            return False
+
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+        base_url = f"{parsed.scheme}://{parsed.netloc}"
+        user_agent = CrawlSettings().user_agent
+
+        with self.get_site_lock(url):
+
+            if hostname in self.stopped_sites:
+                return False
+
+            if base_url in self.robots_cache:
+                parser = self.robots_cache[base_url]
+
+                if parser is None:
+                    return False
+
+                return parser.can_fetch(user_agent, url)
+
             try:
-                page = requests.get(candidate, timeout=10)
+                response = self._request(url, robots=True)
+
+            except requests.RequestException:
+                self.robots_cache[base_url] = None
+                return False
+
+            if hostname in self.stopped_sites:
+                self.robots_cache[base_url] = None
+                return False
+
+            parser = RobotFileParser()
+
+            if response.status_code == 200:
+                lines = response.text.splitlines()
+
+                # Be conservative with robots rules that Python's
+                # built-in parser may not interpret correctly.
+                for line in lines:
+                    rule = line.split("#", 1)[0].strip()
+                    name, separator, value = rule.partition(":")
+                    name = name.strip().lower()
+                    value = value.strip()
+
+                    if name in ("allow", "disallow"):
+                        if "*" in value or "$" in value:
+                            self.robots_cache[base_url] = None
+                            return False
+
+                    if name == "crawl-delay":
+                        if not value.isdigit():
+                            self.robots_cache[base_url] = None
+                            return False
+
+                parser.parse(lines)
+
+            elif response.status_code == 404:
+                parser.parse(["User-agent: *", "Disallow:"])
+
+            else:
+                self.robots_cache[base_url] = None
+                return False
+
+            self.robots_cache[base_url] = parser
+
+            return parser.can_fetch(user_agent, url)
+
+    def fetch(self, url):
+        """Returns (status, html) after checking crawling rules."""
+
+        if not is_approved(url) or is_blocked(url):
+            return 403, None
+
+        with self.get_site_lock(url):
+
+            if not self.is_allowed(url):
+                return 403, None
+
+            try:
+                page = self.request_page(url)
+
             except requests.RequestException as error:
-                last_error = error
-                continue
+                print(f"Unable to get page: {error}")
+                return 0, None
 
-            last_status = page.status_code
-            if last_status == 200:
+            if page.status_code == 200:
                 page.encoding = "utf-8"
-                return last_status, page.text
+                return 200, page.text
 
-        if last_error is not None and last_status == 0:
-            print(f"Unable to get page: {last_error}")
-        return last_status, None
+            return page.status_code, None
 
 
 class FileFetcher:
-    """Reads a saved page from disk, for testing without the network."""
-    def fetch(self, url):
-        """
-         Returns (200, html) for a file that exists, (404, None) for one that does not.
+    """Reads saved pages from disk for offline testing."""
 
-        Steps (look up each one):
-        1. A file url looks like file:///C:/pages/index.html. Turn it into a path:
-           from urllib.parse import urlparse
-           from urllib.request import url2pathname
-           path = url2pathname(urlparse(url).path)
-        2. os.path.exists(path) (import os), or pathlib.Path(path).exists().
-        3. open(path, encoding="utf-8") and .read() the whole file.
-        4. Give back (200, html), or (404, None) if the file isn't there.
-        """
+    def fetch(self, url):
         try:
             path = url2pathname(urlparse(url).path)
+
             if os.path.exists(path):
                 with open(path, encoding="utf-8") as f:
-                    html = f.read()
-                    return 200, html
-            else:
-                return 404, None
-        except:
+                    return 200, f.read()
+
             return 404, None
-       
+
+        except (OSError, ValueError):
+            return 404, None
