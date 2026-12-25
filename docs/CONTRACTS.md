@@ -42,6 +42,13 @@ What `.extract()` gives back for each `.kind`:
 
 Team B builds at least one of `"job"`, `"quote"` or `"article"`, and more if it picks "More page types". Every value is a string unless the table says otherwise.
 
+A **product dict**:
+
+```python
+{"url": "https://...", "name": "A Light in the Attic", "price": 51.77,
+ "in_stock": True, "category": "Poetry"}
+```
+
 A **result dict**:
 
 ```python
