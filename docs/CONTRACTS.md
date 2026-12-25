@@ -74,11 +74,11 @@ These methods are part of the contract:
 | `suggest_titles(prefix, limit)` | C writes, A reviews | list of page titles |
 | `get_products(self)` | A | Returns all saved products as a list of product dictionaries (see the product shape above). Order is unspecified; Team B sorts by price. |
 
-| Table | Columns |
-| --- | --- |
-| `pages` | url (unique, `TEXT`), status, title (`TEXT`), text |
-| `links` | from_url, to_url |
-| `products` | url, name, price, in_stock, category |
+| Table | Columns                                                            |
+| --- |--------------------------------------------------------------------|
+| `pages` | url (unique, `TEXT`), status, title (`TEXT`), text                 |
+| `links` | from_url, to_url                                                   |
+| `products` | url, name, price, in_stock, category, site (unique: `(site, name)`) |
 
 `pages` holds the pages of every site crawled. `search` and `suggest` cover all of them.
 
