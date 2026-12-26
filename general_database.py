@@ -1,3 +1,5 @@
+from selectors import SelectorKey
+
 import psycopg
 
 
@@ -87,6 +89,39 @@ class GeneralDB:
             (text,)
         )
         self.conn.commit()
+
+    def search_pages(self, query, limit):
+        # Assumes query is not blank. (search's search method only calls search_page if query is not blank.)
+        # Returns a list of dicts
+        # {"url": url, "title": title, "score": score, "preview": preview}
+        # for each of the top pages
+
+        with self.conn.cursor(row_factory=psycopg.rows.dict_row) as cursor:
+            # row_factory=dict_row causes the query to return each row as a dict, not a tuple
+
+            rows = cursor.execute(
+                """
+                SELECT
+                    url,
+                    title,
+                    ts_rank(search_vector, tsquery) AS score,
+                    ts_headline(
+                        'english',
+                        coalesce(text, ''),
+                        tsquery,
+                        'StartSel=<b>, StopSel=</b>, MaxFragments=2, MaxWords=20, MinWords=8'
+                    ) AS preview
+                FROM pages,
+                    websearch_to_tsquery('english', %s) AS tsquery
+                WHERE status = 200
+                    AND search_vector @@ tsquery
+                ORDER BY score DESC
+                LIMIT %s
+                """,
+                (query, limit)
+            ).fetchall()
+
+        return rows
 
     def count(self, table):
         """Number of rows in that table."""
