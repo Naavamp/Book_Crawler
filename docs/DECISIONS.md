@@ -13,6 +13,6 @@ Each decision: what you chose, what else you considered, and why.
 - **Matching:** a result contains all the words. Considered: any word; all words, then any word if nothing matches.
 - **Ranking:** `ts_rank`, title weighted above text. It does not count rare words more, as TF-IDF would.
 - **Results:** 10 by default. Considered: more pages of results.
-- **Sites:** one site per search. First site: books.toscrape.com.
+- **Sites:** a search covers every site crawled (changed by the instructor; it was one site per search). First site: books.toscrape.com.
 - **Autocomplete:** from page titles, the simplest choice. Considered: single words.
 - **Still open:** the five test searches.
