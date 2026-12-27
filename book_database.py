@@ -1,5 +1,6 @@
 #Naava
 import psycopg
+from psycopg import sql
 
 
 class BookDB:
@@ -30,12 +31,56 @@ class BookDB:
                 "(from_url TEXT, to_url TEXT)"
             )
 
+            # Support tables created by older versions of the crawler.
+            self._update_column_type("pages", "url")
+            self._update_column_type("pages", "title")
+            self._update_column_type("links", "from_url")
+            self._update_column_type("links", "to_url")
+
+            self.conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS pages_url_unique "
+                "ON pages(url)"
+            )
+
             self.conn.commit()
+
+        except psycopg.errors.UniqueViolation as error:
+            self.conn.rollback()
+            self.conn.close()
+
+            raise ValueError(
+                "Cannot migrate database: duplicate page URLs exist. "
+                "Existing records were preserved."
+            ) from error
 
         except Exception:
             self.conn.rollback()
             self.conn.close()
             raise
+
+    def _update_column_type(self, table, column):
+        """Changes older VARCHAR columns to TEXT without deleting data."""
+
+        row = self.conn.execute(
+            """
+            SELECT data_type
+            FROM information_schema.columns
+            WHERE table_schema = current_schema()
+                AND table_name = %s
+                AND column_name = %s
+            """,
+            (table, column)
+        ).fetchone()
+
+        if row and row[0] == "character varying":
+            self.conn.execute(
+                sql.SQL(
+                    "ALTER TABLE {} ALTER COLUMN {} TYPE TEXT"
+                ).format(
+                    sql.Identifier(table),
+                    sql.Identifier(column)
+                )
+            )
 
     def save_page(self, url, status, title=None, text=None):
         self.conn.execute(

@@ -45,6 +45,15 @@ class GeneralDB:
 
             self.conn.commit()
 
+        except psycopg.errors.UniqueViolation as error:
+            self.conn.rollback()
+            self.conn.close()
+
+            raise ValueError(
+                "Cannot migrate database: duplicate page URLs exist. "
+                "Existing records were preserved."
+            ) from error
+
         except Exception:
             self.conn.rollback()
             self.conn.close()
