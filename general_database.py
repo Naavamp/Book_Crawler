@@ -1,5 +1,7 @@
 from selectors import SelectorKey
 
+import hashlib
+import json
 import psycopg
 from psycopg import sql
 
@@ -73,7 +75,36 @@ class GeneralDB:
                 )
             )
 
+    def _content_hash(self, status, title, text):
+        """Create a SHA-256 fingerprint of the page content."""
+        content = json.dumps(
+            [status, title, text],
+            ensure_ascii=False
+        )
+        return hashlib.sha256(
+            content.encode("utf-8")
+        ).hexdigest()
+
     def save_page(self, url, status, title=None, text=None):
+        # Compare the new content with the previously saved page.
+        existing = self.conn.execute(
+            """
+            SELECT status, title, text
+            FROM pages
+            WHERE url = %s
+            FOR UPDATE
+            """,
+            (url,)
+        ).fetchone()
+
+        if existing is not None:
+            old_hash = self._content_hash(*existing)
+            new_hash = self._content_hash(status, title, text)
+
+            # Skip the update if the page has not changed.
+            if old_hash == new_hash:
+                return
+
         self.conn.execute(
             """
             INSERT INTO pages(url, status, title, text)

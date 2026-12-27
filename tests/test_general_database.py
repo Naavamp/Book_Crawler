@@ -125,6 +125,120 @@ class TestGeneralDB(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.db.count("students")
 
+    # Tests for the content hashing extra.
+
+    def test_same_content_has_same_hash(self):
+        first = self.db._content_hash(200, "Title", "Text")
+        second = self.db._content_hash(200, "Title", "Text")
+
+        self.assertEqual(first, second)
+        self.assertEqual(len(first), 64)
+
+    def test_changed_content_has_different_hash(self):
+        first = self.db._content_hash(200, "Title", "Old text")
+        second = self.db._content_hash(200, "Title", "New text")
+
+        self.assertNotEqual(first, second)
+
+    def test_unchanged_page_skips_update(self):
+        url = "https://example.com/page"
+
+        self.db.save_page(url, 200, "Title", "Text")
+        self.db.commit()
+
+        # PostgreSQL's xmin identifies the row's transaction version.
+        before = self.db.conn.execute(
+            "SELECT xmin::text FROM pages WHERE url = %s",
+            (url,)
+        ).fetchone()
+
+        self.db.save_page(url, 200, "Title", "Text")
+        self.db.commit()
+
+        after = self.db.conn.execute(
+            "SELECT xmin::text FROM pages WHERE url = %s",
+            (url,)
+        ).fetchone()
+
+        self.assertEqual(before, after)
+        self.assertEqual(self.db.count("pages"), 1)
+
+    def test_changed_text_is_saved(self):
+        url = "https://example.com/page"
+
+        self.db.save_page(url, 200, "Title", "Old text")
+        self.db.commit()
+
+        self.db.save_page(url, 200, "Title", "New text")
+        self.db.commit()
+
+        row = self.db.conn.execute(
+            "SELECT text FROM pages WHERE url = %s",
+            (url,)
+        ).fetchone()
+
+        self.assertEqual(row, ("New text",))
+
+    def test_changed_title_is_saved(self):
+        url = "https://example.com/page"
+
+        self.db.save_page(url, 200, "Old title", "Text")
+        self.db.commit()
+
+        self.db.save_page(url, 200, "New title", "Text")
+        self.db.commit()
+
+        row = self.db.conn.execute(
+            "SELECT title FROM pages WHERE url = %s",
+            (url,)
+        ).fetchone()
+
+        self.assertEqual(row, ("New title",))
+
+    def test_changed_status_is_saved(self):
+        url = "https://example.com/page"
+
+        self.db.save_page(url, 200, "Title", "Text")
+        self.db.commit()
+
+        self.db.save_page(url, 404, None, None)
+        self.db.commit()
+
+        row = self.db.conn.execute(
+            "SELECT status, title, text FROM pages WHERE url = %s",
+            (url,)
+        ).fetchone()
+
+        self.assertEqual(row, (404, None, None))
+
+    def test_unchanged_page_after_reconnecting(self):
+        url = "https://example.com/page"
+
+        self.db.save_page(url, 200, "Title", "Text")
+        self.db.commit()
+
+        before = self.db.conn.execute(
+            "SELECT xmin::text FROM pages WHERE url = %s",
+            (url,)
+        ).fetchone()
+
+        self.db.commit()
+
+        second = GeneralDB(self.address)
+        try:
+            second.save_page(url, 200, "Title", "Text")
+            second.commit()
+
+            after = second.conn.execute(
+                "SELECT xmin::text FROM pages WHERE url = %s",
+                (url,)
+            ).fetchone()
+
+            self.assertEqual(before, after)
+            self.assertEqual(second.count("pages"), 1)
+        finally:
+            second.conn.close()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
