@@ -21,7 +21,7 @@ Every line has "event" (what kind of step it is) and "t" (seconds since reset())
                "counts": {"pages": 10, "external": 2, "broken": 0}}
               type is "text", "product" or "broken".
 
-    external  each link to another site, which is not followed (main thread)
+    external  each unapproved link, which is not followed (main thread)
               {"event": "external", "t": 1.25, "url": "https://...", "parent": "http://..."}
 
 Lines written before "event" existed have no "event" key; readers treat them as fetch lines.
@@ -29,12 +29,15 @@ Lines written before "event" existed have no "event" key; readers treat them as 
 import json
 import threading
 import time
+import logging
 
 LOG_FILE = "crawl_log.jsonl"
 
 _lock = threading.Lock()   # only one thread writes to the file at a time
 _t0 = time.time()          # time zero for the replay
 _workers = None
+
+logger = logging.getLogger(__name__)
 
 
 def reset(path=LOG_FILE, workers=None):
@@ -70,6 +73,9 @@ def log_fetch(worker, url, status, started, path=LOG_FILE):
     status  -- HTTP status code (use 500 if the fetch raised an exception)
     started -- time.time() taken just before the fetch began
     """
+    if status == 0:
+        logger.warning("No response from %s", url)
+
     event = {
         "event": "fetch",
         "t": round(started - _t0, 3),
@@ -82,6 +88,7 @@ def log_fetch(worker, url, status, started, path=LOG_FILE):
         event["workers"] = _workers
     _write(event, path)
 
+
 def log_page(url, parent, status, kind, title, links, new_links, queue, saved, counts, path=LOG_FILE):
     """Call on the main thread, after crawl() has handled one finished page.
 
@@ -93,10 +100,18 @@ def log_page(url, parent, status, kind, title, links, new_links, queue, saved, c
     saved     -- what was saved for this page, such as {"page": 1, "title": 1, "link": 5}
     counts    -- the crawl's counts so far; copied, so later changes do not alter the line
     """
+    if title:
+        if len(title) > 255:
+            logger.warning("Long title (%s characters): %s", len(title), url)
+
+        if any(not char.isprintable() or char == "\ufffd" for char in title):
+            logger.warning("Unusual character in title: %s", url)
+
     _write({"event": "page", "url": url, "parent": parent, "status": status, "type": kind,
             "title": title, "links": links, "new_links": new_links, "queue": queue,
             "saved": dict(saved), "counts": dict(counts)}, path)
 
+
 def log_external(url, parent, path=LOG_FILE):
-    """Call on the main thread for each link to another site (it is not followed)."""
+    """Call on the main thread for each unapproved link (it is not followed)."""
     _write({"event": "external", "url": url, "parent": parent}, path)
