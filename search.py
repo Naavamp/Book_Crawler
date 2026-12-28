@@ -4,10 +4,7 @@
 
 
 def build_index(db):
-    """Builds the index from the pages in the database and saves it. Gives back None.
-
-    STUB: does nothing yet.
-    """
+    db.build_search_index()
     return None
 
 
