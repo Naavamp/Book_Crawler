@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 import results
 from parsers import find_links, read_page
 from settings import CrawlSettings, make_fetcher
-import crawl_log
+import crawler_log
 from blocklist import is_blocked
 
 _worker_context = threading.local()
@@ -28,9 +28,9 @@ def visit(url):
     try:
         fetch_result = fetcher.fetch(url)
     except Exception:
-        crawl_log.log_fetch(worker_number, url, 500, started)
+        crawler_log.log_fetch(worker_number, url, 500, started)
         raise
-    crawl_log.log_fetch(worker_number, url, fetch_result[0], started)
+    crawler_log.log_fetch(worker_number, url, fetch_result[0], started)
 
     status = fetch_result[0]
     html = fetch_result[1]
@@ -56,8 +56,8 @@ def crawl(db, counts):
     pending = set()
     seen = {base_url}
     parent_of = {base_url: None}   # for the crawl log: the page each url was first found on
-    crawl_log.reset(workers=max_num_threads)
-    crawl_log.log_start(base_url, max_num_threads, CrawlSettings().max_pages, CrawlSettings().delay)
+    crawler_log.reset(workers=max_num_threads)
+    crawler_log.log_start(base_url, max_num_threads, CrawlSettings().max_pages, CrawlSettings().delay)
     worker_numbers = queue.Queue()
     for worker_number in range(1, max_num_threads + 1):
         worker_numbers.put(worker_number)
@@ -85,7 +85,7 @@ def crawl(db, counts):
                     for link in result["links"]:
                         if urlparse(link).netloc != urlparse(base_url).netloc:  # link is external
                             counts["external"] += 1
-                            crawl_log.log_external(link, result["url"])
+                            crawler_log.log_external(link, result["url"])
                         if link not in seen:
                             seen.add(link)
                             if is_blocked(link):  # title not appropriate: never fetch it
@@ -100,8 +100,8 @@ def crawl(db, counts):
                 else:
                     counts["broken"] += 1
                 kind = "text" if result["status"] == 200 else "broken"
-                crawl_log.log_page(result["url"], parent_of.get(result["url"]), result["status"], kind,
-                                   result["title"], len(result["links"]), new_links, len(frontier),
-                                   saved, counts)
+                crawler_log.log_page(result["url"], parent_of.get(result["url"]), result["status"], kind,
+                                     result["title"], len(result["links"]), new_links, len(frontier),
+                                     saved, counts)
     db.commit()
     return counts

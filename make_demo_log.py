@@ -1,4 +1,4 @@
-"""Makes a real crawl_log.jsonl to load into crawl_graph.html, with no database.
+"""Makes a real crawl_log.jsonl to load into crawler_graph.html, with no database.
 
 Runs the real crawler.crawl() on a small part of a site and writes crawl_log.jsonl
 in the folder you run it from. Nothing is saved anywhere else: the database is a
@@ -101,7 +101,7 @@ def main():
 
     print("counts:", counts)
     print("rows the database was given:", db.rows)
-    print("Wrote crawl_log.jsonl. Open crawl_graph.html and press 'Load crawl log'.")
+    print("Wrote crawl_log.jsonl. Open crawler_graph.html and press 'Load crawl log'.")
 
 
 if __name__ == "__main__":
