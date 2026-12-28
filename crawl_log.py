@@ -1,6 +1,6 @@
 """Thread-safe crawl event logger.
 
-Writes one JSON line per crawl event to crawl_log.jsonl. Open crawl-replay.html
+Writes one JSON line per crawl event to crawl_log.jsonl. Open crawl_replay.html
 (timeline of fetches) or crawl-graph.html (graph of pages) in a browser and load
 that file to watch the crawl play back.
 
