@@ -4,10 +4,7 @@
 
 
 def build_index(db):
-    """Builds the index from the pages in the database and saves it. Gives back None.
-
-    STUB: does nothing yet.
-    """
+    db.build_search_index()
     return None
 
 
@@ -26,3 +23,15 @@ def search(db, query, limit=10):
         return []
     else:
         return results
+
+
+def suggest(db, prefix, limit=10):
+    """Page titles that start with prefix, at most limit of them.
+
+    STUB: gives back made-up titles. Team C replaces this with the real titles
+    from the database.
+    """
+    if not prefix.strip():
+        return []
+    fake = ["A Light in the Attic", "A Made-Up Title"]
+    return fake[:limit]

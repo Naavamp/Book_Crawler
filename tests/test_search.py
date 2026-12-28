@@ -40,6 +40,8 @@ QUOTE = "https://quotes.toscrape.com/page/1/"
 JOB = "https://realpython.github.io/fake-jobs/jobs/senior-python-developer-0.html"
 LONG_PAGE = "https://books.toscrape.com/catalogue/long-page_2/index.html"
 NEW_PAGE = "https://quotes.toscrape.com/tag/humor/page/1/"
+SAPIENS = "https://books.toscrape.com/catalogue/sapiens_996/index.html"
+SONNETS = "https://books.toscrape.com/catalogue/shakespeares-sonnets_995/index.html"
 
 # Five searches and the page expected first. The expected pages come from
 # at least two sites. Run these after every ranking change.
@@ -69,6 +71,10 @@ PAGES = [
      "padding " * 40 + "The rareword sits in the middle of a long page. " + "padding " * 40),
     (MISSING, 404, "Missing page",
      "light attic silverstein sharp objects einstein python"),
+    (SAPIENS, 200, "Sapiens: A Brief History of Humankind",
+     "Sapiens traces the history of humankind from the stone age."),
+    (SONNETS, 200, "Shakespeare's Sonnets",
+     "A collection of sonnets written by the English playwright."),
 ]
 
 
@@ -260,6 +266,26 @@ class TestSearch(unittest.TestCase):
         new = search.search(self.db, "xylophone")
         self.assertEqual(old[0]["url"], ATTIC)
         self.assertEqual(new[0]["url"], NEW_PAGE)
+
+    def test_capital_letters_do_not_matter(self):
+        found = search.search(self.db, "SAPIENS")
+        self.check_results(found)
+        self.assertEqual(found[0]["url"], SAPIENS)
+
+    def test_apostrophe_in_title(self):
+        found = search.search(self.db, "shakespeare sonnets")
+        self.check_results(found)
+        self.assertEqual(found[0]["url"], SONNETS)
+
+    def test_plural_and_word_order(self):
+        found = search.search(self.db, "attics light")
+        self.check_results(found)
+        self.assertEqual(found[0]["url"], ATTIC)
+
+    def test_broad_word_finds_the_category_page(self):
+        found = search.search(self.db, "poetry")
+        self.check_results(found)
+        self.assertIn(POETRY, self.urls(found)[:3])
 
 
 if __name__ == "__main__":

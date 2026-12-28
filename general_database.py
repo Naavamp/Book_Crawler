@@ -70,3 +70,16 @@ class GeneralDB:
 
     def commit(self):
         self.conn.commit()
+
+    def build_search_index(self):
+        self.conn.execute("""
+            ALTER TABLE pages ADD COLUMN IF NOT EXISTS search_vector tsvector
+            GENERATED ALWAYS AS (
+                setweight(to_tsvector('english', coalesce(title, '')), 'A') ||
+                setweight(to_tsvector('english', coalesce(text, '')), 'B')
+            ) STORED
+        """)
+        self.conn.execute(
+            "CREATE INDEX IF NOT EXISTS pages_search_vector_idx "
+            "ON pages USING GIN (search_vector)")
+        self.conn.commit()
