@@ -61,6 +61,10 @@ class GeneralDB:
 
         return rows
 
+    def get_links(self):
+        """Every saved link, as a list of (from_url, to_url)."""
+        return self.conn.execute("SELECT from_url, to_url FROM links").fetchall()
+
     def count(self, table):
         """Number of rows in that table."""
         if table not in ("categories", "books", "pages", "links"):
