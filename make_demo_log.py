@@ -27,7 +27,7 @@ import fetch
 import parsers
 from settings import CrawlSettings
 
-USER_AGENT = "BookCrawlerClassProject/1.0 (school project, demo crawl)"
+USER_AGENT = getattr(CrawlSettings, "user_agent", "BookCrawlerClassProject/1.0 (school project)")
 
 
 class CountingDB:
@@ -86,13 +86,14 @@ def main():
         kwargs.setdefault("headers", {})["User-Agent"] = USER_AGENT
         return real_get(url, **kwargs)
 
-    with mock.patch.object(CrawlSettings, "start", args.start), \
-         mock.patch.object(CrawlSettings, "workers", 1), \
+    with (mock.patch.object(CrawlSettings, "start", args.start),\
+          mock.patch.object(CrawlSettings, "start_urls", (args.start,), create=True), \
+          mock.patch.object(CrawlSettings, "workers", 1), \
          mock.patch.object(CrawlSettings, "delay", delay), \
          mock.patch.object(CrawlSettings, "max_pages", args.pages), \
          mock.patch.object(fetch.requests, "get", get_with_user_agent), \
          mock.patch.object(crawler, "find_links",
-                           make_limited_find_links(args.start, args.pages, args.per_page, robots)):
+                           make_limited_find_links(args.start, args.pages, args.per_page, robots))):
         print(f"Crawling up to {args.pages} pages from {args.start} "
               f"({delay} s between requests)...")
         db = CountingDB()
