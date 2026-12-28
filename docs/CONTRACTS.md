@@ -67,9 +67,10 @@ These methods are part of the contract:
 | `save_text(text)` | A | saves a page's text (`crawler.py` calls it for each page that has text) |
 | `save_link(from_url, to_url)` | A | saves one row in `links`, every time a link is found |
 | `save_product(product)` | B | saves one product dict in `products`, once per product |
+| `search_page(query, limit)` | C | returns top few pages matching search query |
 | `commit()` | A | saves the changes |
 | `build_search_index()` | C writes, A reviews | adds the `tsvector` column and GIN index if missing, and saves |
-| `search_pages(query, limit)` | C writes, A reviews | list of `(url, title, score, preview)`, best first |
+| `search_pages(query, limit)` | C writes, A reviews | list of dicts `{"url": url, "title": title, "score": score, "preview": preview}`, best first |
 | `suggest_titles(prefix, limit)` | C writes, A reviews | list of page titles |
 | `get_products(self)` | A | Returns all saved products as a list of product dictionaries (see the product shape above). Order is unspecified; Team B sorts by price. |
 
