@@ -14,7 +14,7 @@ import time
 import unittest
 from unittest import mock
 
-import crawler_log
+import crawl_log
 import crawler
 from tests.test_part4_crawler import (BOOK1, BOOK2, MISSING, POETRY, FakeDB, FakeFetcher,
                                       fake_find_links, fake_read_page)
@@ -30,15 +30,15 @@ class LogTest(unittest.TestCase):
         self.old_dir = os.getcwd()
         self.folder = tempfile.TemporaryDirectory()
         os.chdir(self.folder.name)
-        crawler_log.reset()
+        crawl_log.reset()
 
     def tearDown(self):
-        crawler_log.reset(workers=None)   # leave no worker count behind for other tests
+        crawl_log.reset(workers=None)   # leave no worker count behind for other tests
         os.chdir(self.old_dir)
         self.folder.cleanup()
 
     def lines(self):
-        with open(crawler_log.LOG_FILE, encoding="utf-8") as f:
+        with open(crawl_log.LOG_FILE, encoding="utf-8") as f:
             return [json.loads(line) for line in f]
 
     def log_a_page(self, **changes):
@@ -46,20 +46,20 @@ class LogTest(unittest.TestCase):
                     links=12, new_links=5, queue=37, saved={"page": 1, "title": 1, "text": 1, "link": 5},
                     counts={"pages": 10, "external": 2, "broken": 0})
         args.update(changes)
-        crawler_log.log_page(**args)
+        crawl_log.log_page(**args)
         return args
 
 
 class TestReset(LogTest):
     def test_reset_empties_the_file(self):
-        crawler_log.log_external(OUTSIDE, START)
-        crawler_log.reset()
+        crawl_log.log_external(OUTSIDE, START)
+        crawl_log.reset()
         self.assertEqual(self.lines(), [])
 
 
 class TestStart(LogTest):
     def test_start_line(self):
-        crawler_log.log_start(START, 4, 2000, 0.2)
+        crawl_log.log_start(START, 4, 2000, 0.2)
         [line] = self.lines()
         self.assertEqual(line["event"], "start")
         self.assertEqual((line["start"], line["workers"], line["max_pages"], line["delay"]),
@@ -68,7 +68,7 @@ class TestStart(LogTest):
 
 class TestFetch(LogTest):
     def test_fetch_line_has_event_and_old_fields(self):
-        crawler_log.log_fetch(2, BOOK, 200, time.time())
+        crawl_log.log_fetch(2, BOOK, 200, time.time())
         [line] = self.lines()
         self.assertEqual(line["event"], "fetch")
         self.assertEqual((line["worker"], line["url"], line["status"]), (2, BOOK, 200))
@@ -76,14 +76,14 @@ class TestFetch(LogTest):
         self.assertIn("t", line)
 
     def test_fetch_records_workers_after_reset(self):
-        crawler_log.reset(workers=4)
-        crawler_log.log_fetch(1, BOOK, 200, time.time())
+        crawl_log.reset(workers=4)
+        crawl_log.log_fetch(1, BOOK, 200, time.time())
         self.assertEqual(self.lines()[0]["workers"], 4)
 
     def test_fetch_t_is_when_the_fetch_started(self):
         started = time.time()
         time.sleep(0.05)
-        crawler_log.log_fetch(1, BOOK, 200, started)
+        crawl_log.log_fetch(1, BOOK, 200, started)
         line = self.lines()[0]
         self.assertGreaterEqual(line["ms"], 40)
         self.assertLess(line["t"], 0.05 + 0.5)
@@ -110,10 +110,10 @@ class TestPage(LogTest):
     def test_counts_and_saved_are_copies(self):
         counts = {"pages": 1, "external": 0, "broken": 0}
         saved = {"page": 1}
-        crawler_log.log_page(BOOK, START, 200, "text", "t", 0, 0, 0, saved, counts)
+        crawl_log.log_page(BOOK, START, 200, "text", "t", 0, 0, 0, saved, counts)
         counts["pages"] = 99
         saved["link"] = 7
-        crawler_log.log_page(BOOK, START, 200, "text", "t", 0, 0, 0, saved, counts)
+        crawl_log.log_page(BOOK, START, 200, "text", "t", 0, 0, 0, saved, counts)
         first, second = self.lines()
         self.assertEqual(first["counts"]["pages"], 1)
         self.assertNotIn("link", first["saved"])
@@ -127,17 +127,17 @@ class TestPage(LogTest):
 
 class TestExternal(LogTest):
     def test_external_line(self):
-        crawler_log.log_external(OUTSIDE, START)
+        crawl_log.log_external(OUTSIDE, START)
         [line] = self.lines()
         self.assertEqual((line["event"], line["url"], line["parent"]), ("external", OUTSIDE, START))
 
 
 class TestEveryLine(LogTest):
     def test_every_line_has_event_and_t_in_order_written(self):
-        crawler_log.log_start(START, 4, 2000, 0.2)
-        crawler_log.log_fetch(1, START, 200, time.time())
+        crawl_log.log_start(START, 4, 2000, 0.2)
+        crawl_log.log_fetch(1, START, 200, time.time())
         self.log_a_page(url=START, parent=None)
-        crawler_log.log_external(OUTSIDE, START)
+        crawl_log.log_external(OUTSIDE, START)
         lines = self.lines()
         self.assertEqual([line["event"] for line in lines], ["start", "fetch", "page", "external"])
         for line in lines:
@@ -147,7 +147,7 @@ class TestEveryLine(LogTest):
     def test_many_threads_write_whole_lines(self):
         def work(worker):
             for i in range(100):
-                crawler_log.log_fetch(worker, f"{START}?page={i}", 200, time.time())
+                crawl_log.log_fetch(worker, f"{START}?page={i}", 200, time.time())
 
         threads = [threading.Thread(target=work, args=(w,)) for w in range(1, 5)]
         for thread in threads:
