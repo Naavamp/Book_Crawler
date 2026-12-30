@@ -61,6 +61,79 @@ class GeneralDB:
 
         return rows
 
+    def search_products(self, query, limit):
+        # Assumes query is not blank and that query is asking for a product.
+        # (search's search method only calls search_page if query is not blank and asks for a product.)
+        # Returns a list of dicts
+        # {"url": url, "name": name, "price": price, "in_stock": in_stock, "category": category,
+        # "score": score, "preview": preview}
+        # for each of the top products
+
+        with self.conn.cursor(row_factory=psycopg.rows.dict_row) as cursor:
+            # row_factory=dict_row causes the query to return each row as a dict, not a tuple
+
+            rows = cursor.execute(
+                """
+                SELECT
+                    url,
+                    name,
+                    price,
+                    in_stock,
+                    category,
+                    ts_rank(search_vector, tsquery) AS score,
+                    ts_headline(
+                        'english',
+                        coalesce(text, ''),
+                        tsquery,
+                        'StartSel=<b>, StopSel=</b>, MaxFragments=2, MaxWords=20, MinWords=8'
+                    ) AS preview
+                FROM products,
+                    websearch_to_tsquery('english', %s) AS tsquery
+                WHERE status = 200
+                    AND search_vector @@ tsquery
+                ORDER BY score DESC
+                LIMIT %s
+                """,
+                (query, limit)
+            ).fetchall()
+
+        return rows
+
+    def search_quotes(self, query, limit):
+        # Assumes query is not blank and is asking for a quote.
+        # (search's search method only calls search_page if query is not blank and asks for a quote.)
+        # Returns a list of dicts
+        # {"url": url, "text": text, "author": author, "tags": tags, "score": score, "preview": preview}
+        # for each of the top quotes
+
+        with self.conn.cursor(row_factory=psycopg.rows.dict_row) as cursor:
+            # row_factory=dict_row causes the query to return each row as a dict, not a tuple
+
+            rows = cursor.execute(
+                """
+                SELECT url,
+                       text,
+                       author,
+                       tags,
+                       ts_rank(search_vector, tsquery) AS score,
+                       ts_headline(
+                               'english',
+                               coalesce(text, ''),
+                               tsquery,
+                               'StartSel=<b>, StopSel=</b>, MaxFragments=2, MaxWords=20, MinWords=8'
+                       )                               AS preview
+                FROM quotes,
+                     websearch_to_tsquery('english', %s) AS tsquery
+                WHERE status = 200
+                  AND search_vector @@ tsquery
+                ORDER BY score DESC
+                    LIMIT %s
+                """,
+                (query, limit)
+            ).fetchall()
+
+        return rows
+
     def count(self, table):
         """Number of rows in that table."""
         if table not in ("categories", "books", "pages", "links"):
