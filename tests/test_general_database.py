@@ -240,5 +240,37 @@ class TestGeneralDB(unittest.TestCase):
             second.conn.close()
 
 
+
+    def test_hash_is_saved_and_updated(self):
+        url = "https://example.com/page"
+
+        self.db.save_page(url, 200, "Title", "Old text")
+        self.db.commit()
+
+        first = self.db.conn.execute(
+            "SELECT content_hash FROM page_hashes WHERE url = %s",
+            (url,)
+        ).fetchone()
+
+        self.assertEqual(
+            first[0],
+            self.db._content_hash(200, "Title", "Old text")
+        )
+
+        self.db.save_page(url, 200, "Title", "New text")
+        self.db.commit()
+
+        second = self.db.conn.execute(
+            "SELECT content_hash FROM page_hashes WHERE url = %s",
+            (url,)
+        ).fetchone()
+
+        self.assertEqual(
+            second[0],
+            self.db._content_hash(200, "Title", "New text")
+        )
+        self.assertNotEqual(first, second)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

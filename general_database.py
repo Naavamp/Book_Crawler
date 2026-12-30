@@ -33,6 +33,12 @@ class GeneralDB:
                 "(id SERIAL PRIMARY KEY, from_url TEXT, to_url TEXT)"
             )
 
+            # Store page hashes between crawls.
+            self.conn.execute(
+                "CREATE TABLE IF NOT EXISTS page_hashes "
+                "(url TEXT PRIMARY KEY, content_hash TEXT NOT NULL)"
+            )
+
             # Update older tables without deleting existing data.
             self._update_column_type("title", "name")
             self._update_column_type("pages", "url")
@@ -95,24 +101,21 @@ class GeneralDB:
         ).hexdigest()
 
     def save_page(self, url, status, title=None, text=None):
-        # Compare the new content with the previously saved page.
+        new_hash = self._content_hash(status, title, text)
+
+        # Retrieve the hash saved during the previous crawl.
         existing = self.conn.execute(
             """
-            SELECT status, title, text
-            FROM pages
+            SELECT content_hash
+            FROM page_hashes
             WHERE url = %s
-            FOR UPDATE
             """,
             (url,)
         ).fetchone()
 
-        if existing is not None:
-            old_hash = self._content_hash(*existing)
-            new_hash = self._content_hash(status, title, text)
-
-            # Skip the update if the page has not changed.
-            if old_hash == new_hash:
-                return
+        # Skip unchanged pages.
+        if existing is not None and existing[0] == new_hash:
+            return
 
         self.conn.execute(
             """
@@ -124,6 +127,17 @@ class GeneralDB:
                 text = EXCLUDED.text
             """,
             (url, status, title, text)
+        )
+
+        # Save the new hash for the next crawl.
+        self.conn.execute(
+            """
+            INSERT INTO page_hashes(url, content_hash)
+            VALUES (%s, %s)
+            ON CONFLICT (url) DO UPDATE SET
+                content_hash = EXCLUDED.content_hash
+            """,
+            (url, new_hash)
         )
 
     def save_link(self, from_url, to_url):
