@@ -1,10 +1,10 @@
-"""Part 3 tests. Run from the repo folder:  python -m unittest tests/test_part3_parsers.py -v
+"""Part 3 tests. Run from the repo folder: python -m unittest tests/test_part3_parsers.py -v
 
 The pages are saved copies in tests/pages, so no network is needed."""
 import unittest
 from pathlib import Path
 
-from parsers import find_links, read_page
+from parsers import find_links, find_all_links, read_page
 
 PAGES = Path(__file__).parent / "pages"
 SITE = "https://books.toscrape.com/"
@@ -55,6 +55,14 @@ class TestFindLinks(unittest.TestCase):
         # "#top" with the #part taken off is the page's own url, so it is in the list once
         self.assertEqual(links.count(BOOK_URL), 1)
 
+    def test_navigation_links_are_still_collected(self):
+        html = (
+            '<nav><a href="/about">About</a></nav>'
+            '<main><a href="/about">About us</a></main>'
+        )
+        links = find_all_links(html, SITE)
+        self.assertEqual(links.count(SITE + "about"), 2)
+
 
 class TestReadPage(unittest.TestCase):
     def test_title_and_text(self):
@@ -75,9 +83,71 @@ class TestReadPage(unittest.TestCase):
 
     def test_saved_page(self):
         info = read_page(page("index.html"), SITE + "index.html")
-        self.assertEqual(info["title"], "All products | Books to Scrape - Sandbox")
+        self.assertEqual(info["title"], "All products")
         self.assertIn("All products", info["text"])
         self.assertIn("£51.77", info["text"])
+
+    def test_book_title_without_branding(self):
+        info = read_page(page("book.html"), BOOK_URL)
+        self.assertEqual(info["title"], "A Light in the Attic")
+
+    def test_removes_navigation_and_sidebar(self):
+        html = (
+            "<body>"
+            "<header>Website name</header>"
+            "<nav>Home About Contact</nav>"
+            "<aside>Related pages</aside>"
+            "<main><h1>Book title</h1><p>Book description</p></main>"
+            "<footer>Copyright notice</footer>"
+            "</body>"
+        )
+        self.assertEqual(
+            read_page(html, SITE)["text"],
+            "Book title Book description"
+        )
+
+    def test_removes_class_based_navigation(self):
+        html = (
+            '<div class="sidebar">Categories</div>'
+            '<div class="breadcrumb">Home Books</div>'
+            '<div class="pagination">Next page</div>'
+            '<article>Actual content</article>'
+        )
+        self.assertEqual(
+            read_page(html, SITE)["text"],
+            "Actual content"
+        )
+
+    def test_removes_site_name_from_metadata(self):
+        html = (
+            '<head>'
+            '<title>Interesting Article | Example Site</title>'
+            '<meta property="og:site_name" content="Example Site">'
+            '</head><body>Article content</body>'
+        )
+        self.assertEqual(
+            read_page(html, SITE)["title"],
+            "Interesting Article"
+        )
+
+    def test_preserves_meaningful_title_separator(self):
+        html = "<title>Python - A Beginner's Guide</title>"
+        self.assertEqual(
+            read_page(html, SITE)["title"],
+            "Python - A Beginner's Guide"
+        )
+
+    def test_preserves_article_header(self):
+        html = (
+            "<article>"
+            "<header><h1>Article title</h1></header>"
+            "<p>Article content</p>"
+            "</article>"
+        )
+        self.assertEqual(
+            read_page(html, SITE)["text"],
+            "Article title Article content"
+        )
 
 
 if __name__ == "__main__":
