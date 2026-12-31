@@ -12,6 +12,7 @@ class GeneralDB:
         self.conn.execute("CREATE TABLE IF NOT EXISTS links (id SERIAL PRIMARY KEY, from_url VARCHAR(255), to_url VARCHAR(255))")
         self.conn.execute("CREATE TABLE IF NOT EXISTS products ( id SERIAL PRIMARY KEY, site TEXT NOT NULL, url TEXT NOT NULl, name TEXT NOT NULL, "
                           "price REAL NOT NULL, in_stock BOOLEAN NOT NULL, category TEXT,UNIQUE(site, name))")
+        self.conn.execute("CREATE TABLE IF NOT EXISTS quotes (id SERIAL PRIMARY KEY, url TEXT NOT NULL, text TEXT NOT NULL, author TEXT NOT NULL, tags TEXT[])")
 
         self.conn.commit()
 
@@ -42,6 +43,16 @@ class GeneralDB:
              product["price"],
              product["in_stock"],
              product.get("category"))
+        )
+        self.conn.commit()
+    def save_quote(self, quote):
+        self.conn.execute(
+            "INSERT INTO quotes (url, text, author, tags) "
+            "VALUES (%s, %s, %s, %s)",
+            (quote["url"],
+             quote["text"],
+             quote["author"],
+             quote.get("tags"))
         )
         self.conn.commit()
 
