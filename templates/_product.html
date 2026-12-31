@@ -1,0 +1,8 @@
+<li>
+  <a href="{{ product.url }}">{{ product.name }}</a>
+  <span class="price">{{ "%.2f"|format(product.price) }}</span>
+  <div class="small">
+    {% if product.category %}{{ product.category }} &middot; {% endif %}
+    {% if product.in_stock %}<span class="good">In stock</span>{% else %}<span class="bad">Out of stock</span>{% endif %}
+  </div>
+</li>

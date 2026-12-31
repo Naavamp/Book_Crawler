@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ query or "Search" }}{% endblock %}
+{% block content %}
+<h1>Search</h1>
+<form class="bar">
+  <input type="search" name="q" value="{{ query }}" placeholder="Type words to search for" aria-label="Search" autofocus>
+  <button>Search</button>
+</form>
+
+{% if results is not none %}
+  {% if not (results.pages or results.products or results.quotes) %}
+    <p class="empty">Nothing found for &ldquo;{{ query }}&rdquo;.</p>
+  {% endif %}
+
+  {% if results.products %}
+    <h2>Products</h2>
+    <ul class="results">{% for product in results.products %}{% include "_product.html" %}{% endfor %}</ul>
+  {% endif %}
+
+  {% if results.quotes %}
+    <h2>Quotes</h2>
+    <ul class="results">
+    {% for quote in results.quotes %}
+      <li>
+        <a href="{{ quote.url }}">{{ quote.text }}</a>
+        <div class="small">{{ quote.author }}{% if quote.tags %} &middot; {{ quote.tags|join(", ") }}{% endif %}</div>
+      </li>
+    {% endfor %}
+    </ul>
+  {% endif %}
+
+  {% if results.pages %}
+    <h2>Pages</h2>
+    <ul class="results">
+    {% for page in results.pages %}
+      <li>
+        <a href="{{ page.url }}">{{ page.title or page.url }}</a>
+        <div class="link">{{ page.url }}</div>
+        <p>{{ page.preview|preview }}</p>
+      </li>
+    {% endfor %}
+    </ul>
+  {% endif %}
+{% endif %}
+{% endblock %}
