@@ -5,14 +5,39 @@ import os
 load_dotenv()
 
 class CrawlSettings:
-    """Read-only settings. Every call gives back the same object (a Singleton, made in __new__).
-        Fields: start = "http://books.toscrape.com/index.html", workers = 4,
-        delay = 0.2, max_pages = 2000, db_file = DATABASE_URL from the environment."""
+    """Read-only settings. Every call gives back the same object
+    (a Singleton, made in __new__).
+
+    Default settings:
+    start: http://books.toscrape.com/index.html
+    workers: 1
+    delay: 1.0 seconds
+    max_pages: 2000
+    user_agent: TouroMCON364Crawler
+    db_file: DATABASE_URL from the environment.
+    """
 
     start = "http://books.toscrape.com/index.html"
-    workers = 4
-    delay = 0.2
+
+    start_urls = (
+        "https://books.toscrape.com/index.html",
+        "https://quotes.toscrape.com/"
+    )
+
+    approved_hosts = (
+        "books.toscrape.com",
+        "quotes.toscrape.com",
+        "web-scraping.dev",
+        "scrapeme.live",
+        "en.wikipedia.org",
+        "webscraper.io",
+        "realpython.github.io"
+    )
+
+    workers = 1
+    delay = 1.0
     max_pages = 2000
+    user_agent = "TouroMCON364Crawler"
     db_file = os.getenv("DATABASE_URL")
 
     _instance = None

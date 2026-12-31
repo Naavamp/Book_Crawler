@@ -1,5 +1,5 @@
 from bs4 import BeautifulSoup
-from urllib.parse import urljoin, urldefrag
+from urllib.parse import urljoin, urldefrag, urlparse
 
 # What you're doing: given a page's html and its url, pull out
 #   (a) every link on it, as full urls, and (b) the book's fields if it's a book page.
@@ -16,22 +16,31 @@ from urllib.parse import urljoin, urldefrag
 # Test this part:  python -m unittest tests/test_part3_parsers.py -v
 
 
-def find_links(html, url):
-    """Every link on the page, as a full url, once each, without the #part.
-    Keep only links that start with "http" or "file:" (so no mailto: links)."""
-    met_links = set()
+def find_all_links(html, url):
+    """Returns every link occurrence as a full URL, without the #part."""
     links = []
     soup = BeautifulSoup(html, 'html.parser')
+
     for tag in soup.find_all("a", href=True):
-        link = urljoin(url, tag.get('href').strip())
-        link = urldefrag(link).url
-        if not link.startswith(('http','file:')) or link in met_links:
+        try:
+            link = urljoin(url, tag.get('href').strip())
+            link = urldefrag(link).url
+
+            if urlparse(link).scheme not in ("http", "https", "file"):
+                continue
+
+            links.append(link)
+
+        except ValueError:
             continue
-        links.append(link)
-        met_links.add(link)
 
     return links
-    
+
+
+def find_links(html, url):
+    """Every link on the page, as a full url, once each, without the #part.
+    Keep only HTTP, HTTPS and file links."""
+    return list(dict.fromkeys(find_all_links(html, url)))
 
 
 def read_page(html, url):
@@ -48,6 +57,4 @@ def read_page(html, url):
 
     page_info["title"] = title
     page_info["text"] = text
-    return  page_info
-
-    
+    return page_info
