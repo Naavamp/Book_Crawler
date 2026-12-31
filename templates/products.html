@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Products{% endblock %}
+{% block content %}
+<h1>Products by price</h1>
+<form class="bar">
+  <label>From <input name="low" value="{{ low }}" inputmode="decimal" size="8"></label>
+  <label>to <input name="high" value="{{ high }}" inputmode="decimal" size="8"></label>
+  <button>Show products</button>
+</form>
+
+{% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+
+{% if products is not none %}
+  {% if products %}
+    <p class="small">{{ products|length }} product{{ "" if products|length == 1 else "s" }}, cheapest first</p>
+    <ul class="results">{% for product in products %}{% include "_product.html" %}{% endfor %}</ul>
+  {% else %}
+    <p class="empty">No products in that price range.</p>
+  {% endif %}
+{% endif %}
+{% endblock %}
