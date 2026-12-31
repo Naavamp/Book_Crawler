@@ -36,7 +36,17 @@ OTHER_PAGE = "https://books.toscrape.com/catalogue/category/books/poetry_23/inde
 
 
 class FakeDB:
-    """Answers any method with an empty result, so functions can be called."""
+    """Answers any method with an empty result, so functions can be called.
+    Search methods give back [], the same as the real database."""
+    def search_pages(self, query, limit):
+        return []
+
+    def search_products(self, query, limit):
+        return []
+
+    def search_quotes(self, query, limit):
+        return []
+
     def __getattr__(self, name):
         return lambda *args, **kwargs: None
 

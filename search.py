@@ -45,4 +45,4 @@ def _find_categories(query):
     Returns an empty list if the query does not fit into any of the categories we are looking for.
     I plan to fill this method in soon.
     """
-    pass
+    return []

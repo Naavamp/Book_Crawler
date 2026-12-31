@@ -85,17 +85,15 @@ PAGES = [
 
 
 class FakeDB:
-    """Answers search_pages with the rows given, or with None.
+    """Answers search_pages with the rows given, or with [].
     Product and quote searches give back empty lists."""
 
     def __init__(self, rows=None):
-        self.rows = rows
+        self.rows = [] if rows is None else rows
         self.calls = []
 
     def search_pages(self, query, limit):
         self.calls.append(("pages", query, limit))
-        if self.rows is None:
-            return None
         return self.rows[:limit]
 
     def search_products(self, query, limit):
@@ -122,8 +120,8 @@ class TestSearchFakeDB(unittest.TestCase):
         self.assertEqual(search.search(db, "   "), EMPTY_RESULTS)
         self.assertEqual(db.calls, [])
 
-    def test_none_from_database_is_empty_list(self):
-        found = search.search(FakeDB(None), "poetry", limit=5)
+    def test_no_matches_are_empty_lists(self):
+        found = search.search(FakeDB([]), "poetry", limit=5)
         self.assertEqual(found["pages"], [])
         self.assertEqual(found["products"], [])
         self.assertEqual(found["quotes"], [])
