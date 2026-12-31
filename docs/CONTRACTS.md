@@ -10,16 +10,17 @@ Every function below except `suggest` already exists as a **stub**: it returns m
 
 ### Functions
 
-| Function | File | Owner | Takes | Gives back |
-| --- | --- | --- | --- | --- |
-| `crawl(db, counts)` | `crawler.py` | A | the database, a dict of counts | the counts dict |
-| `top_linked(db, n)` | `link_map.py` | A | the database, how many | list of `(url, link_count)`, most linked first |
-| `make_extractor(html, url)` | `products.py` | B | a page's html and url | an object with `.kind` and `.extract()`: `.kind` is `"product"`, `"text"`, or the name of the other page type (`"job"`, `"quote"` or `"article"`) |
-| `read_product(html, url)` | `products.py` | B | a page's html and url | a product dict, or `None` if it is not a product page |
-| `find_products(db, low, high)` | `products.py` | B | the database, lowest and highest price | list of product dicts, cheapest first |
-| `build_index(db)` | `search.py` | C | the database | `None`; the index is saved |
-| `search(db, query, limit=10)` | `search.py` | C | the database, the words typed, how many | list of result dicts, best first |
-| `suggest(db, prefix, limit=10)` | `search.py` | C | the database, the letters typed, how many | list of page titles (strings) that start with `prefix` |
+| Function | File | Owner | Takes                                     | Gives back                                                                                                                                        |
+| --- | --- | --- |-------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
+| `crawl(db, counts)` | `crawler.py` | A | the database, a dict of counts            | the counts dict                                                                                                                                   |
+| `top_linked(db, n)` | `link_map.py` | A | the database, how many                    | list of `(url, link_count)`, most linked first                                                                                                    |
+| `make_extractor(html, url)` | `products.py` | B | a page's html and url                     | an object with `.kind` and `.extract()`: `.kind` is `"product"`, `"text"`, or the name of the other page type (`"job"`, `"quote"` or `"article"`) |
+| `read_product(html, url)` | `products.py` | B | a page's html and url                     | a product dict, or `None` if it is not a product page                                                                                             |
+| `find_products(db, low, high)` | `products.py` | B | the database, lowest and highest price    | list of product dicts, cheapest first                                                                                                             |
+| `build_index(db)` | `search.py` | C | the database                              | `None`; the index is saved                                                                                                                        |
+| `search(db, query, limit=10)` | `search.py` | C | the database, the words typed, how many   | list of result dicts, best first                                                                                                                  |
+| `_find_categories(query)` | `search.py` | C | query                                     | list of categories that the query fits into                                                                                                       |
+| `suggest(db, prefix, limit=10)` | `search.py` | C | the database, the letters typed, how many | list of page titles (strings) that start with `prefix`                                                                                            |
 
 ### The shapes
 
@@ -45,8 +46,13 @@ Team B builds at least one of `"job"`, `"quote"` or `"article"`, and more if it 
 A **result dict**:
 
 ```python
-{"url": "https://...", "title": "A Light in the Attic",
- "score": 3.2, "preview": "...a short piece of text around the match..."}
+{
+    "pages": [{"url", "title", "score", "preview"}, {"url", "title", "score", "preview"}],
+    "products": [{"url", "name", "price", "in_stock", "category", "score", "preview"},
+                {"url", "name", "price", "in_stock", "category", "score", "preview"}],
+    "quotes": [{"url", "text", "author", "tags","score", "preview"},
+                {"url", "text", "author", "tags","score", "preview"}]
+}
 ```
 
 `preview` comes from Postgres `ts_headline`, which puts `<b>` tags around the matched words.
@@ -59,20 +65,22 @@ The database class is `GeneralDB` in `general_database.py`.
 
 These methods are part of the contract:
 
-| Method | Owner | What it does |
-| --- | --- | --- |
-| `GeneralDB(address)` | A | connects, and creates any table that is missing. It never drops a table or deletes rows. |
-| `save_page(url, status, title, text)` | A | saves one row in `pages`, or updates the row if the url is already saved |
-| `save_title(title)` | A | saves a page title (`crawler.py` calls it for each page that has one) |
-| `save_text(text)` | A | saves a page's text (`crawler.py` calls it for each page that has text) |
-| `save_link(from_url, to_url)` | A | saves one row in `links`, every time a link is found |
-| `save_product(product)` | B | saves one product dict in `products`, once per product |
-| `search_page(query, limit)` | C | returns top few pages matching search query |
-| `commit()` | A | saves the changes |
-| `build_search_index()` | C writes, A reviews | adds the `tsvector` column and GIN index if missing, and saves |
-| `search_pages(query, limit)` | C writes, A reviews | list of dicts `{"url": url, "title": title, "score": score, "preview": preview}`, best first |
-| `suggest_titles(prefix, limit)` | C writes, A reviews | list of page titles |
-| `get_products(self)` | A | Returns all saved products as a list of product dictionaries (see the product shape above). Order is unspecified; Team B sorts by price. |
+| Method                                | Owner | What it does                                                                                                                             |
+|---------------------------------------| --- |------------------------------------------------------------------------------------------------------------------------------------------|
+| `GeneralDB(address)`                  | A | connects, and creates any table that is missing. It never drops a table or deletes rows.                                                 |
+| `save_page(url, status, title, text)` | A | saves one row in `pages`, or updates the row if the url is already saved                                                                 |
+| `save_title(title)`                   | A | saves a page title (`crawler.py` calls it for each page that has one)                                                                    |
+| `save_text(text)`                     | A | saves a page's text (`crawler.py` calls it for each page that has text)                                                                  |
+| `save_link(from_url, to_url)`         | A | saves one row in `links`, every time a link is found                                                                                     |
+| `save_product(product)`               | B | saves one product dict in `products`, once per product                                                                                   |
+| `search_page(query, limit)`           | C | returns top few pages matching search query                                                                                              |
+| `commit()`                            | A | saves the changes                                                                                                                        |
+| `build_search_index()`                | C writes, A reviews | adds the `tsvector` column and GIN index if missing, and saves                                                                           |
+| `search_pages(query, limit)`          | C writes, A reviews | returns list of dicts `{"url": url, "title": title, "score": score, "preview": preview}`, best first                                     |
+| `search_products(query, limit)`       | C writes, A reviews | returns list of dicts `{"url", "name", "price", "in_stock", "category", "score", "preview"}`, best first                                 |
+| `search_quotes(query, limit)`         | C writes, A reviews | returns list of dicts `{"url", "text", "author", "tags","score", "preview"}`, best first                                                 |
+| `suggest_titles(prefix, limit)`       | C writes, A reviews | list of page titles                                                                                                                      |
+| `get_products(self)`                  | A | Returns all saved products as a list of product dictionaries (see the product shape above). Order is unspecified; Team B sorts by price. |
 
 | Table | Columns |
 | --- | --- |

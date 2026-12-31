@@ -17,7 +17,12 @@ import products
 import search
 
 PRODUCT_KEYS = {"url": str, "name": str, "price": (int, float), "in_stock": bool, "category": str}
-RESULT_KEYS = {"url": str, "title": str, "score": (int, float), "preview": str}
+PAGE_RESULT_KEYS = {"url": str, "title": str, "score": (int, float), "preview": str}
+PRODUCT_RESULT_KEYS = {"url": str, "name": str, "price": (int, float), "in_stock": bool,
+                       "category": str, "score": (int, float), "preview": str}
+QUOTE_RESULT_KEYS = {"url": str, "text": str, "author": str, "tags": list,
+                     "score": (int, float), "preview": str}
+SEARCH_KEYS = {"pages", "products", "quotes"}
 PRODUCT_PAGE = "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html"
 QUOTE_PAGE = "https://quotes.toscrape.com/page/1/"
 KINDS = ("product", "text", "job", "quote", "article")
@@ -31,7 +36,17 @@ OTHER_PAGE = "https://books.toscrape.com/catalogue/category/books/poetry_23/inde
 
 
 class FakeDB:
-    """Answers any method with an empty result, so functions can be called."""
+    """Answers any method with an empty result, so functions can be called.
+    Search methods give back [], the same as the real database."""
+    def search_pages(self, query, limit):
+        return []
+
+    def search_products(self, query, limit):
+        return []
+
+    def search_quotes(self, query, limit):
+        return []
+
     def __getattr__(self, name):
         return lambda *args, **kwargs: None
 
@@ -133,12 +148,18 @@ class TestShapes(unittest.TestCase):
 
     def test_search_best_first(self):
         result = search.search(FakeDB(), "poetry", limit=5)
-        self.assertIsInstance(result, list)
-        self.assertLessEqual(len(result), 5)
-        for item in result:
-            self.check_keys(item, RESULT_KEYS)
-        scores = [r["score"] for r in result]
-        self.assertEqual(scores, sorted(scores, reverse=True))
+        self.assertIsInstance(result, dict)
+        self.assertEqual(set(result), SEARCH_KEYS)
+        for name, keys in (("pages", PAGE_RESULT_KEYS),
+                           ("products", PRODUCT_RESULT_KEYS),
+                           ("quotes", QUOTE_RESULT_KEYS)):
+            rows = result[name]
+            self.assertIsInstance(rows, list)
+            self.assertLessEqual(len(rows), 5)
+            for item in rows:
+                self.check_keys(item, keys)
+            scores = [r["score"] for r in rows]
+            self.assertEqual(scores, sorted(scores, reverse=True))
 
 
 if __name__ == "__main__":
