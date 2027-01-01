@@ -14,18 +14,15 @@ def build_index(db):
 def search(db, query, limit=10):
     """The best pages for the words in query, best first, at most limit of them.
     Each result is {"url", "title", "score", "preview"}.
-
-    STUB: gives back made-up results in the right shape. Team C replaces this
-    with a search of the real index.
     """
-    if not query.strip():
+    if not query or not query.strip():
         return []
-    fake = [
-        {"url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
-         "title": "A Light in the Attic", "score": 2.0,
-         "preview": f"...a made-up preview around '{query}'..."},
-        {"url": "https://books.toscrape.com/index.html",
-         "title": "All products", "score": 1.0,
-         "preview": f"...another made-up preview around '{query}'..."},
-    ]
-    return fake[:limit]
+
+    # For now, nonempty search always returns page.
+    # Iy"H soon it will differentiate between product searches, book searches, etc.
+    # I may also move the SQL code to here instead of search_pages method.
+    results = db.search_pages(query, limit)
+    if results is None:
+        return []
+    else:
+        return results
