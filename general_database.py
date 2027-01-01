@@ -2,7 +2,7 @@ from selectors import SelectorKey
 
 import psycopg
 from psycopg import sql
-
+from urllib.parse import urlparse
 
 class GeneralDB:
 
@@ -30,6 +30,11 @@ class GeneralDB:
                 "CREATE TABLE IF NOT EXISTS links "
                 "(id SERIAL PRIMARY KEY, from_url TEXT, to_url TEXT)"
             )
+            self.conn.execute(
+                "CREATE TABLE IF NOT EXISTS products ( id SERIAL PRIMARY KEY, site TEXT NOT NULL, url TEXT NOT NULl, name TEXT NOT NULL, "
+                "price REAL NOT NULL, in_stock BOOLEAN NOT NULL, category TEXT,UNIQUE(site, name))")
+            self.conn.execute(
+                "CREATE TABLE IF NOT EXISTS quotes (id SERIAL PRIMARY KEY, url TEXT NOT NULL, text TEXT NOT NULL, author TEXT NOT NULL, tags TEXT[])")
 
             # Update older tables without deleting existing data.
             self._update_column_type("title", "name")
@@ -37,6 +42,16 @@ class GeneralDB:
             self._update_column_type("pages", "title")
             self._update_column_type("links", "from_url")
             self._update_column_type("links", "to_url")
+            self._update_column_type("products", "site")
+            self._update_column_type("products", "url")
+            self._update_column_type("products", "name")
+            self._update_column_type("products", "price")
+            self._update_column_type("products", "in_stock")
+            self._update_column_type("products", "category")
+            self._update_column_type("quotes", "url")
+            self._update_column_type("quotes", "text")
+            self._update_column_type("quotes", "author")
+            self._update_column_type("quotes", "tags")
 
             self.conn.execute(
                 "CREATE UNIQUE INDEX IF NOT EXISTS pages_url_unique "
@@ -82,6 +97,7 @@ class GeneralDB:
                 )
             )
 
+
     def save_page(self, url, status, title=None, text=None):
         self.conn.execute(
             """
@@ -112,6 +128,31 @@ class GeneralDB:
         self.conn.execute(
             "INSERT INTO text (content) VALUES (%s)",
             (text,)
+        )
+        self.conn.commit()
+
+    def save_product(self, product):
+        site = urlparse(product["url"]).netloc
+        self.conn.execute(
+            "INSERT INTO products (site, url, name, price, in_stock, category) "
+            "VALUES (%s, %s, %s, %s, %s, %s) "
+            "ON CONFLICT (site, name) DO UPDATE SET price = EXCLUDED.price, in_stock = EXCLUDED.in_stock",
+            (site,
+             product["url"],
+             product["name"],
+             product["price"],
+             product["in_stock"],
+             product.get("category"))
+        )
+        self.conn.commit()
+    def save_quote(self, quote):
+        self.conn.execute(
+            "INSERT INTO quotes (url, text, author, tags) "
+            "VALUES (%s, %s, %s, %s)",
+            (quote["url"],
+             quote["text"],
+             quote["author"],
+             quote.get("tags"))
         )
         self.conn.commit()
 
@@ -160,6 +201,7 @@ class GeneralDB:
             f"SELECT COUNT(*) FROM {table}"
         )
         return result.fetchone()[0]
+
 
     def commit(self):
         self.conn.commit()
