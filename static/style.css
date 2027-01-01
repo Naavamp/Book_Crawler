@@ -23,3 +23,5 @@ input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #3b8f
 .link,.small{color:var(--mut);font-size:14px}
 .good{color:var(--good)}.bad,.problem{color:var(--bad)}
 .empty{color:var(--mut)}
+main.wide{max-width:1280px}
+iframe{display:block;width:100%;height:860px;border:0;margin-top:14px}

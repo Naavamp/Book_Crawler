@@ -5,6 +5,8 @@
 No database and no internet: open_db, search and find_products are swapped for fakes.
 """
 import math
+import os
+import tempfile
 import unittest
 from unittest import mock
 
@@ -38,7 +40,9 @@ class WebsiteTest(unittest.TestCase):
     def page(self, url, status=200):
         answer = self.browser.get(url)
         self.assertEqual(answer.status_code, status)
-        return answer.get_data(as_text=True)
+        text = answer.get_data(as_text=True)
+        answer.close()
+        return text
 
 
 class TestSearchScreen(WebsiteTest):
@@ -112,6 +116,82 @@ class TestDatabase(WebsiteTest):
         self.assertIn("Something went wrong", html)
         self.assertNotIn("secret details", html)
         self.db.conn.close.assert_called_once()
+
+
+class TestCrawlScreen(WebsiteTest):
+    """The crawl runs right away instead of on a thread, so the tests do not have to wait."""
+
+    def setUp(self):
+        super().setUp()
+        folder, old = tempfile.TemporaryDirectory(), os.getcwd()
+        self.addCleanup(folder.cleanup)
+        self.addCleanup(os.chdir, old)
+        os.chdir(folder.name)   # crawl_log.jsonl lands here, not in the project
+        self.crawl = self.swap("crawl", side_effect=self.fake_crawl)
+        self.build_index = self.swap("build_index")
+        self.thread = self.swap("threading").Thread
+        self.thread.side_effect = lambda target, args, daemon: mock.Mock(start=lambda: target(*args))
+        website.crawl_state.update(running=False, limit=0, counts=None, problem=None)
+        self.usual_limit = website.CrawlSettings().max_pages
+
+    def fake_crawl(self, db, counts):
+        self.limit_used = website.CrawlSettings().max_pages
+        website.crawl_log.log_external("http://b.com", "http://a.com")
+        return {"pages": 3, "external": 1, "broken": 0}
+
+    def start(self, limit):
+        return self.browser.post("/crawl", data={"limit": limit}, follow_redirects=True).get_data(as_text=True)
+
+    def progress(self):
+        return self.browser.get("/crawl/log").get_json()
+
+    def test_opening_the_screen_does_not_start_a_crawl(self):
+        self.assertIn("Start crawl", self.page("/crawl"))
+        self.crawl.assert_not_called()
+
+    def test_starts_a_crawl_with_the_limit(self):
+        self.start("7")
+        self.assertEqual(self.limit_used, 7)
+        self.assertEqual(website.CrawlSettings().max_pages, self.usual_limit, "the usual limit is put back")
+
+    def test_finished_crawl_can_be_searched_and_closes_the_database(self):
+        self.start("7")
+        self.build_index.assert_called_once_with(self.db)
+        self.db.conn.close.assert_called_once()
+        now = self.progress()
+        self.assertEqual((now["running"], now["problem"], now["counts"]["pages"]), (False, None, 3))
+
+    def test_bad_limits_do_not_start_a_crawl(self):
+        for limit in ("0", "-5", "abc", "", "2.5", str(website.MOST_PAGES + 1)):
+            self.assertIn('role="alert"', self.start(limit), limit)
+        self.crawl.assert_not_called()
+
+    def test_only_one_crawl_at_a_time(self):
+        website.crawl_state["running"] = True
+        self.assertIn("already running", self.start("5"))
+        self.crawl.assert_not_called()
+
+    def test_a_crash_is_reported_and_another_crawl_can_start(self):
+        self.crawl.side_effect = RuntimeError("secret details")
+        with self.assertLogs(website.app.logger):
+            self.start("5")
+        now = self.progress()
+        self.assertFalse(now["running"])
+        self.assertIn("stopped because of an error", now["problem"])
+        self.assertNotIn("secret details", now["problem"])
+        self.assertEqual(website.CrawlSettings().max_pages, self.usual_limit)
+        self.db.conn.close.assert_called_once()
+
+    def test_log_leaves_out_a_line_that_is_still_being_written(self):
+        with open(website.crawl_log.LOG_FILE, "w", encoding="utf-8") as f:
+            f.write('{"event": "start"}\n{"event": "pa')
+        self.assertEqual(self.progress()["lines"], [{"event": "start"}])
+
+    def test_no_log_yet(self):
+        self.assertEqual(self.progress()["lines"], [])
+
+    def test_graph_page_is_served(self):
+        self.assertIn("showLive", self.page("/crawl/graph?live"))
 
 
 if __name__ == "__main__":

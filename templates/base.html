@@ -12,9 +12,10 @@
   <nav>
     <a href="{{ url_for('search_screen') }}" {% if request.endpoint == 'search_screen' %}aria-current="page"{% endif %}>Search</a>
     <a href="{{ url_for('products_screen') }}" {% if request.endpoint == 'products_screen' %}aria-current="page"{% endif %}>Products</a>
+        <a href="{{ url_for('crawl_screen') }}" {% if request.endpoint == 'crawl_screen' %}aria-current="page"{% endif %}>Crawl</a>
   </nav>
 </header>
-<main>
+<main {% block main_class %}{% endblock %}>
 {% block content %}{% endblock %}
 </main>
 </body>

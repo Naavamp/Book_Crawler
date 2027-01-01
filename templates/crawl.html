@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Crawl{% endblock %}
+{% block main_class %}class="wide"{% endblock %}
+{% block content %}
+<h1>Crawl</h1>
+<form class="bar" method="post">
+  <label>Stop after <input type="number" name="limit" value="20" min="1" max="{{ most }}" required> pages</label>
+  <button id="start">Start crawl</button>
+  <span class="small">Pages are saved in the database.</span>
+</form>
+{% if problem == "limit" %}<p class="problem" role="alert">Choose a whole number from 1 to {{ most }}.</p>{% endif %}
+{% if problem == "busy" %}<p class="problem" role="alert">A crawl is already running. Wait for it to finish.</p>{% endif %}
+<p id="status" role="status">No crawl yet.</p>
+
+<iframe id="graph" src="{{ url_for('crawl_graph') }}?live" title="The crawl, drawn as a graph"></iframe>
+
+<script>
+// Every second: get the crawl log so far and give it to the graph (crawler_graph.html).
+const graph = document.getElementById('graph'), statusLine = document.getElementById('status');
+let shown = '';   // what the graph has: how many log lines, and whether the crawl was running
+
+function describe(now) {
+  if (now.problem) return now.problem;
+  const visited = now.lines.filter(l => l.event === 'page').length;
+  if (now.running) return `Crawling: ${visited} of at most ${now.limit} pages.`;
+  if (!now.counts) return visited ? `The last crawl visited ${visited} pages.` : 'No crawl yet.';
+  return visited >= now.limit ? `Finished: stopped at the limit of ${now.limit} pages.`
+                              : `Finished: ${visited} pages, and no more links to follow.`;
+}
+
+async function refresh() {
+  try {
+    const now = await (await fetch("{{ url_for('crawl_progress') }}")).json();
+    statusLine.textContent = describe(now);
+    statusLine.className = now.problem ? 'problem' : '';
+    document.getElementById('start').disabled = now.running;
+    const latest = now.lines.length + ' ' + now.running;
+    if (latest !== shown) { graph.contentWindow.showLive(now.lines, now.running); shown = latest; }
+  } catch (error) {
+    statusLine.textContent = 'The website is not answering. Is app.py still running?';
+  }
+  setTimeout(refresh, 1000);
+}
+if (graph.contentWindow.showLive) refresh(); else graph.addEventListener('load', refresh, {once: true});
+</script>
+{% endblock %}

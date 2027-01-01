@@ -35,6 +35,8 @@ button:focus-visible,select:focus-visible,.file:focus-within,input[type=range]:f
 input[type=range]{width:100%;margin:2px 0 10px}
 #msg{color:var(--broken);font-size:13px;min-height:1em;margin:0 0 6px}
 #msg.info{color:var(--mut)}
+.live main{max-width:none;padding:0}
+.live .offline{display:none}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}
 @media (max-width:880px){.layout{grid-template-columns:1fr}}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
@@ -56,8 +58,8 @@ canvas{display:block;cursor:pointer}
 </head>
 <body>
 <main>
-<h1>Crawl graph</h1>
-<p class="sub">Each circle is a page and each line is the link the crawler followed to find it. Play the crawl back one step at a time; the cards on the right show what each part of the program did in that step.</p>
+<h1 class="offline">Crawl graph</h1>
+<p class="sub offline">Each circle is a page and each line is the link the crawler followed to find it. Play the crawl back one step at a time; the cards on the right show what each part of the program did in that step.</p>
 
 <div class="ctl">
   <button class="main" id="play">Play</button>
@@ -67,9 +69,9 @@ canvas{display:block;cursor:pointer}
   <label>Speed <select id="speed">
     <option value=".25">0.25&times;</option><option value=".5">0.5&times;</option><option value="1" selected>1&times;</option>
     <option value="2">2&times;</option><option value="4">4&times;</option><option value="10">10&times;</option></select></label>
-  <button id="demo">Demo crawl</button>
-  <label class="file">Load crawl log<input type="file" id="logFile" accept=".jsonl,.json,.txt"></label>
-  <label class="file">Load totals.json<input type="file" id="totalsFile" accept=".json"></label>
+  <button id="demo" class="offline">Demo crawl</button>
+  <label class="file offline">Load crawl log<input type="file" id="logFile" accept=".jsonl,.json,.txt"></label>
+  <label class="file offline">Load totals.json<input type="file" id="totalsFile" accept=".json"></label>
   <span id="stepNo">Step 0 / 0</span>
 </div>
 <p id="msg"></p>
@@ -101,6 +103,7 @@ let edges = [];          // {from, to, step, dashed}
 let totals = null;       // totals.json, if loaded
 let current = 0;         // index of the step on screen
 let timer = null;
+let stillRunning = false;  // true while a live crawl is going on
 
 const COL_W = 170, PAD = 28, MAX_H = 12000;   // browsers draw nothing on a canvas that is too tall
 let rowH = 24, R = 7;    // row height and circle size: layout() shrinks them for a big crawl
@@ -120,10 +123,22 @@ function parse(text) {
 }
 
 function load(lines) {
+  if (!lines.some(l => l.event === 'page')) throw new Error('This log has no page lines. It was written before the crawler logged each step; run the crawl again.');
+  const waiting = readLines(lines);
+  Object.values(waiting).forEach(list => steps.push(...list));
+  layout();
+  pause();
+  current = 0;
+  $('slider').max = steps.length - 1;
+  $('msg').textContent = '';
+  render();
+}
+
+// Fills start, fetches and steps. Gives back the external lines whose page has no line yet.
+function readLines(lines) {
   start = lines.find(l => l.event === 'start') || null;
   fetches = {};
   lines.filter(l => !l.event || l.event === 'fetch').forEach(l => { fetches[l.url] = l; });
-  if (!lines.some(l => l.event === 'page')) throw new Error('This log has no page lines. It was written before the crawler logged each step; run the crawl again.');
   // crawl() writes a page's external lines just before that page's own line,
   // so hold each external step back until its parent page has been shown.
   steps = [];
@@ -136,12 +151,18 @@ function load(lines) {
       if (waiting[l.url]) { steps.push(...waiting[l.url]); delete waiting[l.url]; }
     }
   }
-  Object.values(waiting).forEach(list => steps.push(...list));
+  return waiting;
+}
+
+// Live crawl: the website's Crawl screen opens this page as crawler_graph.html?live and calls
+// showLive() each time the log grows. The newest step is shown, unless you stepped back.
+function showLive(lines, running) {
+  stillRunning = running;
+  const atTheEnd = current >= steps.length - 1;
+  readLines(lines);
   layout();
-  pause();
-  current = 0;
-  $('slider').max = steps.length - 1;
-  $('msg').textContent = '';
+  $('slider').max = Math.max(0, steps.length - 1);
+  current = Math.max(0, atTheEnd ? steps.length - 1 : Math.min(current, steps.length - 1));
   render();
 }
 
@@ -169,7 +190,7 @@ function layout() {
   R = Math.max(2, Math.min(7, rowH * 0.4));
   Object.values(nodes).forEach(n => { n.y = PAD + n.row * rowH; });
   const cv = $('cv');
-  cv.dataset.w = Math.max(PAD * 2 + (depths - 1) * COL_W + 150, 300);
+  cv.dataset.w = Math.max(PAD * 2 + (depths - 1) * COL_W + (manySites ? 400 : 280), 300)   // room for the label;
   cv.dataset.h = PAD * 2 + (tallest - 1) * rowH + 10;
 }
 
@@ -225,7 +246,10 @@ function drawGraph() {
     g.fillStyle = css('--fg'); g.font = '600 12px system-ui,sans-serif';
     const label = (manySites ? site(s.url) + ': ' : '') + (s.title || path(s.url)).slice(0, 40);
     g.fillText(label, n.x + R + 8, n.y - 9);
-    $('graphBox').scrollTo({left: n.x - 120, top: n.y - 120, behavior: 'auto'});
+    const box = $('graphBox'), x = n.x - box.scrollLeft, y = n.y - box.scrollTop;
+    const wide = R + 8 + g.measureText(label).width;
+    if (x < 20 || x + wide > box.clientWidth) box.scrollLeft = n.x - 120;   // only when it is out of view
+    if (y < 20 || y + 20 > box.clientHeight) box.scrollTop = n.y - 120;
   }
 }
 
@@ -239,7 +263,7 @@ function drawCards() {
   if (!s) { $('cards').innerHTML = ''; return; }
   const page = s.event === 'page', f = fetches[s.url] || {};
   const saved = s.saved ? Object.entries(s.saved).map(([k, v]) => `${k} ${v}`).join(', ') : 'nothing';
-  const last = lastCounts(current), done = current === steps.length - 1;
+  const last = lastCounts(current), done = current === steps.length - 1 && !stillRunning;
   const out = [
     card(1, 'Settings', [['start', short(start?.start) || start?.start], ['workers', start?.workers],
                          ['max pages', start?.max_pages], ['delay', start?.delay === undefined ? undefined : start.delay + ' s']]),
@@ -354,7 +378,9 @@ addEventListener('keydown', e => {
   else if (e.key === 'ArrowLeft') { pause(); stepTo(current - 1); }
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
-load(demoLog());
+const live = location.search === '?live';
+document.documentElement.classList.toggle('live', live);
+if (live) showLive([], false); else load(demoLog());
 </script>
 </body>
 </html>
